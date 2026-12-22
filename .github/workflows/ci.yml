@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: Backend Tests & 7-Ecosystem Benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile Python modules
+        run: python -m compileall -q backend
+
+      - name: Run unit, security & API integration tests
+        run: python -m unittest discover -s backend/tests -v
+
+      - name: Verify PERF-8 benchmark gate (>=90% detection, <=5% FPR)
+        run: |
+          python -c "import sys, json; sys.path.insert(0, 'backend'); from app.benchmark import run_benchmark; r = run_benchmark(); print(json.dumps({'metrics': r['metrics'], 'cm': r['confusion_matrix']}, indent=2)); assert r['metrics']['meets_perf8'], 'Benchmark missed PERF-8 target!'"
+
+  frontend-checks:
+    name: Frontend Syntax & Asset Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax-check frontend server and ES modules
+        run: |
+          node --check frontend/server.js
+          for f in frontend/js/*.js; do
+            node --check "$f"
+          done

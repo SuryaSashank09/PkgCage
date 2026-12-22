@@ -1,0 +1,368 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pkgcage.local/schemas/report-1.0.0.schema.json",
+  "title": "PkgCage Scan Report",
+  "description": "Versioned JSON schema for PkgCage scan output (SRS DR-1). Covers scan metadata, configuration, package graph, findings, scoring results, allowlist entries, sandbox traces, and sink logs.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "scan",
+    "configuration",
+    "summary",
+    "packages",
+    "findings",
+    "edges"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "snapshot_label": { "type": "string" },
+    "snapshot_description": { "type": "string" },
+    "scan": {
+      "type": "object",
+      "required": [
+        "scan_id",
+        "tool_version",
+        "rules_version",
+        "project_name",
+        "lockfile",
+        "lockfile_format",
+        "lockfile_hash",
+        "ecosystem",
+        "started_at",
+        "ended_at",
+        "duration_ms",
+        "threshold",
+        "exit_code",
+        "verdict"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "scan_id": { "type": "string" },
+        "tool_version": { "type": "string" },
+        "rules_version": { "type": "string" },
+        "project_name": { "type": "string" },
+        "lockfile": { "type": "string" },
+        "lockfile_format": {
+          "type": "string",
+          "enum": ["package-lock.json v2", "package-lock.json v3", "requirements.txt"]
+        },
+        "lockfile_hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+        "ecosystem": { "type": "string", "enum": ["npm", "pypi"] },
+        "started_at": { "type": "string" },
+        "ended_at": { "type": "string" },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "threshold": { "type": "string", "enum": ["critical", "high", "medium"] },
+        "threshold_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "exit_code": { "type": "integer", "enum": [0, 1, 2, 3] },
+        "verdict": { "type": "string", "enum": ["PASS", "FAIL", "INCOMPLETE"] },
+        "git_context": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "event": { "type": "string" },
+            "pr_number": { "type": ["integer", "null"] },
+            "base_branch": { "type": "string" },
+            "config_source": { "type": "string" },
+            "commit_sha": { "type": "string" },
+            "runner": { "type": "string" }
+          }
+        },
+        "flags": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "no_sandbox": { "type": "boolean" },
+            "offline": { "type": "boolean" },
+            "sandbox_concurrency": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "skipped_checks": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "clean_run_notice": { "type": "string" }
+      }
+    },
+    "configuration": {
+      "type": "object",
+      "required": ["threshold", "private_name_patterns", "allow_incomplete", "allowlist"],
+      "additionalProperties": false,
+      "properties": {
+        "threshold": { "type": "string", "enum": ["critical", "high", "medium"] },
+        "private_name_patterns": { "type": "array", "items": { "type": "string" } },
+        "allow_incomplete": { "type": "boolean" },
+        "source_branch": { "type": "string" },
+        "allowlist": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/allowlist_entry" }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "total_packages",
+        "direct_packages",
+        "transitive_packages",
+        "sandboxed_packages",
+        "cache_hits",
+        "timeouts",
+        "counts",
+        "stages"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "total_packages": { "type": "integer", "minimum": 0 },
+        "direct_packages": { "type": "integer", "minimum": 0 },
+        "transitive_packages": { "type": "integer", "minimum": 0 },
+        "sandboxed_packages": { "type": "integer", "minimum": 0 },
+        "cache_hits": { "type": "integer", "minimum": 0 },
+        "timeouts": { "type": "integer", "minimum": 0 },
+        "counts": {
+          "type": "object",
+          "required": ["critical", "high", "medium", "low", "incomplete", "allowlisted"],
+          "additionalProperties": false,
+          "properties": {
+            "critical": { "type": "integer", "minimum": 0 },
+            "high": { "type": "integer", "minimum": 0 },
+            "medium": { "type": "integer", "minimum": 0 },
+            "low": { "type": "integer", "minimum": 0 },
+            "incomplete": { "type": "integer", "minimum": 0 },
+            "allowlisted": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "duration_ms", "status"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "duration_ms": { "type": "integer", "minimum": 0 },
+              "status": { "type": "string", "enum": ["ok", "warning", "skipped", "failed"] },
+              "detail": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "packages": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/package_result" }
+    },
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/finding" }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from", "to"],
+        "additionalProperties": false,
+        "properties": {
+          "from": { "type": "string" },
+          "to": { "type": "string" },
+          "cycle": { "type": "boolean" },
+          "unknown_parent": { "type": "boolean" }
+        }
+      }
+    },
+    "sandbox_runs": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/sandbox_run" }
+    },
+    "canaries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["package_id", "name", "location", "value", "matched"],
+        "additionalProperties": false,
+        "properties": {
+          "package_id": { "type": "string" },
+          "name": { "type": "string" },
+          "location": { "type": "string" },
+          "value": { "type": "string" },
+          "matched": { "type": "boolean" },
+          "encodings": { "type": "array", "items": { "type": "string" } },
+          "channel": { "type": "string" }
+        }
+      }
+    },
+    "sink_log": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["timestamp_ms", "package_id", "protocol", "destination", "detail", "canary_match"],
+        "additionalProperties": false,
+        "properties": {
+          "timestamp_ms": { "type": "integer", "minimum": 0 },
+          "package_id": { "type": "string" },
+          "protocol": { "type": "string", "enum": ["DNS", "HTTP", "HTTPS"] },
+          "destination": { "type": "string" },
+          "detail": { "type": "string" },
+          "canary_match": { "type": "boolean" },
+          "encoding": { "type": "string" },
+          "action": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "allowlist_entry": {
+      "type": "object",
+      "required": ["ecosystem", "name", "version", "integrity", "reason", "approver", "expiry"],
+      "additionalProperties": false,
+      "properties": {
+        "ecosystem": { "type": "string", "enum": ["npm", "pypi"] },
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "integrity": { "type": "string" },
+        "reason": { "type": "string" },
+        "approver": { "type": "string" },
+        "expiry": { "type": "string" }
+      }
+    },
+    "package_result": {
+      "type": "object",
+      "required": [
+        "id",
+        "ecosystem",
+        "name",
+        "version",
+        "source",
+        "integrity",
+        "direct",
+        "parents",
+        "analysis_status",
+        "score",
+        "severity",
+        "raw_score",
+        "allowlisted",
+        "allowlist_blocked",
+        "sandboxed",
+        "has_install_script"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "ecosystem": { "type": "string", "enum": ["npm", "pypi"] },
+        "name": { "type": "string" },
+        "normalized_name": { "type": "string" },
+        "version": { "type": "string" },
+        "source": { "type": "string" },
+        "integrity": { "type": ["string", "null"] },
+        "description": { "type": "string" },
+        "direct": { "type": "boolean" },
+        "parents": { "type": "array", "items": { "type": "string" } },
+        "paths": {
+          "type": "array",
+          "items": { "type": "array", "items": { "type": "string" } }
+        },
+        "analysis_status": { "type": "string", "enum": ["complete", "incomplete", "cached"] },
+        "incomplete_reason": { "type": ["string", "null"] },
+        "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "raw_score": { "type": "integer", "minimum": 0 },
+        "score_rule_note": { "type": ["string", "null"] },
+        "severity": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+        "allowlisted": { "type": "boolean" },
+        "allowlist_entry": { "$ref": "#/$defs/allowlist_entry" },
+        "allowlist_blocked": { "type": "boolean" },
+        "allowlist_blocked_reason": { "type": ["string", "null"] },
+        "sandboxed": { "type": "boolean" },
+        "sandbox_duration_ms": { "type": ["integer", "null"] },
+        "has_install_script": { "type": "boolean" },
+        "finding_ids": { "type": "array", "items": { "type": "string" } },
+        "suggested_action": { "type": "string" },
+        "cycle_note": { "type": ["string", "null"] },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "published_at": { "type": "string" },
+            "age_hours": { "type": "number" },
+            "publisher": { "type": "string" },
+            "previous_publishers": { "type": "array", "items": { "type": "string" } },
+            "repository": { "type": "string" },
+            "repo_stars": { "type": "integer" },
+            "repo_manifest_name": { "type": "string" },
+            "similar_to": { "type": "string" },
+            "dl_distance": { "type": "integer" },
+            "popular_list_member": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": ["id", "package_id", "rule_id", "stage", "title", "points", "evidence", "suggested_action"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "package_id": { "type": "string" },
+        "rule_id": { "type": "string" },
+        "signal_key": { "type": "string" },
+        "stage": { "type": "string", "enum": ["reputation", "static", "sandbox", "integrity"] },
+        "title": { "type": "string" },
+        "points": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "forces_score": { "type": ["integer", "null"] },
+        "evidence": {
+          "type": "object",
+          "required": ["summary"],
+          "additionalProperties": false,
+          "properties": {
+            "summary": { "type": "string" },
+            "file": { "type": ["string", "null"] },
+            "line": { "type": ["integer", "null"] },
+            "snippet": { "type": ["string", "null"], "maxLength": 200 },
+            "decoded_layers": { "type": "array", "items": { "type": "string" } },
+            "network_target": { "type": ["string", "null"] },
+            "canary_encoding": { "type": ["string", "null"] }
+          }
+        },
+        "suggested_action": { "type": "string" }
+      }
+    },
+    "sandbox_run": {
+      "type": "object",
+      "required": ["package_id", "image", "phase", "status", "duration_ms", "limits", "events"],
+      "additionalProperties": false,
+      "properties": {
+        "package_id": { "type": "string" },
+        "image": { "type": "string" },
+        "phase": { "type": "string" },
+        "status": { "type": "string", "enum": ["completed", "timed_out", "skipped"] },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "user": { "type": "string" },
+            "memory": { "type": "string" },
+            "cpus": { "type": "string" },
+            "pids": { "type": "integer" },
+            "cap_drop": { "type": "string" },
+            "network": { "type": "string" },
+            "timeout_s": { "type": "integer" }
+          }
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["t_ms", "syscall", "detail", "flag"],
+            "additionalProperties": false,
+            "properties": {
+              "t_ms": { "type": "integer", "minimum": 0 },
+              "pid": { "type": "integer" },
+              "syscall": { "type": "string" },
+              "detail": { "type": "string" },
+              "flag": { "type": "string", "enum": ["normal", "warn", "critical"] }
+            }
+          }
+        }
+      }
+    }
+  }
+}

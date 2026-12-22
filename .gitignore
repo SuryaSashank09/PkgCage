@@ -1,0 +1,40 @@
+# Runtime user, session, audit & scan store (NEVER commit secrets/sessions!)
+backend/data/
+*.tmp
+.tmp_*
+.auth_tmp_*
+
+# Python bytecode & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / JS
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Local environment files & secrets
+.env
+.env.*
+!.env.example
+
+# Generated local scan reports (keep root sample artifacts if desired)
+pkgcage-report/
+*.log
+
+# OS & Editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+*.swo
+.vscode/
+!.vscode/settings.json

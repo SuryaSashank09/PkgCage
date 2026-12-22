@@ -1,0 +1,59 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:7f3b9d2a-4c8e-4e6b-9a10-202612221418",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-22T14:21:44Z",
+    "tools": [
+      {
+        "vendor": "PkgCage",
+        "name": "pkgcage",
+        "version": "0.1.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "bom-ref": "acme-web-app",
+      "name": "acme-web-app",
+      "version": "1.0.0"
+    }
+  },
+  "components": [
+    { "type": "library", "bom-ref": "pkg:npm/express@4.21.2", "name": "express", "version": "4.21.2", "purl": "pkg:npm/express@4.21.2", "hashes": [{ "alg": "SHA-512", "content": "dbc1ea80cc8009a218750b3d79f2efaba7a4c4b6cc31c2114440e8185fc77c5a" }] },
+    { "type": "library", "bom-ref": "pkg:npm/express-session-kit@2.1.0", "name": "express-session-kit", "version": "2.1.0", "purl": "pkg:npm/express-session-kit@2.1.0" },
+    { "type": "library", "bom-ref": "pkg:npm/lodah@4.17.21", "name": "lodah", "version": "4.17.21", "purl": "pkg:npm/lodah@4.17.21" },
+    { "type": "library", "bom-ref": "pkg:npm/%40acme/internal-telemetry@0.9.1", "group": "@acme", "name": "internal-telemetry", "version": "0.9.1", "purl": "pkg:npm/%40acme/internal-telemetry@0.9.1" },
+    { "type": "library", "bom-ref": "pkg:npm/cli-pretty@1.3.0", "name": "cli-pretty", "version": "1.3.0", "purl": "pkg:npm/cli-pretty@1.3.0" },
+    { "type": "library", "bom-ref": "pkg:npm/chalks@5.3.0", "name": "chalks", "version": "5.3.0", "purl": "pkg:npm/chalks@5.3.0" },
+    { "type": "library", "bom-ref": "pkg:npm/esbuild@0.24.0", "name": "esbuild", "version": "0.24.0", "purl": "pkg:npm/esbuild@0.24.0" },
+    { "type": "library", "bom-ref": "pkg:npm/report-helper@1.0.2", "name": "report-helper", "version": "1.0.2", "purl": "pkg:npm/report-helper@1.0.2" },
+    { "type": "library", "bom-ref": "pkg:npm/axois@1.6.1", "name": "axois", "version": "1.6.1", "purl": "pkg:npm/axois@1.6.1" },
+    { "type": "library", "bom-ref": "pkg:npm/meta-xss-demo@1.0.0", "name": "meta-xss-demo", "version": "1.0.0", "purl": "pkg:npm/meta-xss-demo@1.0.0" },
+    { "type": "library", "bom-ref": "pkg:npm/native-fsevents-mac@2.3.3", "name": "native-fsevents-mac", "version": "2.3.3", "purl": "pkg:npm/native-fsevents-mac@2.3.3" },
+    { "type": "library", "bom-ref": "pkg:npm/lodash@4.17.21", "name": "lodash", "version": "4.17.21", "purl": "pkg:npm/lodash@4.17.21" },
+    { "type": "library", "bom-ref": "pkg:npm/accepts@1.3.8", "name": "accepts", "version": "1.3.8", "purl": "pkg:npm/accepts@1.3.8" },
+    { "type": "library", "bom-ref": "pkg:npm/body-parser@1.20.3", "name": "body-parser", "version": "1.20.3", "purl": "pkg:npm/body-parser@1.20.3" },
+    { "type": "library", "bom-ref": "pkg:npm/pkg-cycle-a@1.1.0", "name": "pkg-cycle-a", "version": "1.1.0", "purl": "pkg:npm/pkg-cycle-a@1.1.0" },
+    { "type": "library", "bom-ref": "pkg:npm/pkg-cycle-b@1.1.0", "name": "pkg-cycle-b", "version": "1.1.0", "purl": "pkg:npm/pkg-cycle-b@1.1.0" }
+  ],
+  "dependencies": [
+    {
+      "ref": "acme-web-app",
+      "dependsOn": [
+        "pkg:npm/express@4.21.2",
+        "pkg:npm/express-session-kit@2.1.0",
+        "pkg:npm/cli-pretty@1.3.0",
+        "pkg:npm/report-helper@1.0.2",
+        "pkg:npm/%40acme/internal-telemetry@0.9.1",
+        "pkg:npm/esbuild@0.24.0"
+      ]
+    },
+    { "ref": "pkg:npm/express@4.21.2", "dependsOn": ["pkg:npm/lodash@4.17.21", "pkg:npm/accepts@1.3.8", "pkg:npm/body-parser@1.20.3"] },
+    { "ref": "pkg:npm/express-session-kit@2.1.0", "dependsOn": ["pkg:npm/lodah@4.17.21", "pkg:npm/pkg-cycle-a@1.1.0"] },
+    { "ref": "pkg:npm/pkg-cycle-a@1.1.0", "dependsOn": ["pkg:npm/pkg-cycle-b@1.1.0"] },
+    { "ref": "pkg:npm/pkg-cycle-b@1.1.0", "dependsOn": ["pkg:npm/pkg-cycle-a@1.1.0"] },
+    { "ref": "pkg:npm/cli-pretty@1.3.0", "dependsOn": ["pkg:npm/chalks@5.3.0", "pkg:npm/native-fsevents-mac@2.3.3"] },
+    { "ref": "pkg:npm/report-helper@1.0.2", "dependsOn": ["pkg:npm/axois@1.6.1", "pkg:npm/meta-xss-demo@1.0.0"] }
+  ]
+}

