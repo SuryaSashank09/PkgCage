@@ -289,7 +289,7 @@ def start_sink_services(
 def main() -> None:
     log_path = Path(os.environ.get("PKGCAGE_SINK_LOG", "/var/log/pkgcage/sink_events.jsonl"))
     package_id = os.environ.get("PKGCAGE_PACKAGE_ID", "unknown")
-    answer_ip = os.environ.get("PKGCAGE_SINK_IP", "127.0.0.1")
+    answer_ip = os.environ.get("PKGCAGE_SINK_IP") or socket.gethostbyname(socket.gethostname())
     canaries_raw = os.environ.get("PKGCAGE_CANARIES_JSON", "{}")
     try:
         canaries = json.loads(canaries_raw)

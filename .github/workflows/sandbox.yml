@@ -1,0 +1,73 @@
+name: sandbox
+
+on: [push, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build images
+        run: |
+          docker version
+          docker build -f images/sink.Dockerfile -t pkgcage/sink:latest .
+          docker build -f images/node.Dockerfile -t pkgcage/node-sandbox:latest .
+          docker build -f images/python.Dockerfile -t pkgcage/python-sandbox:latest .
+
+      - name: Unit tests
+        run: python -m unittest discover -s backend/tests -v
+
+      - name: strace works with hardened flags
+        if: ${{ !cancelled() }}
+        run: |
+          docker run --rm --network none --user 10001:10001 --cap-drop=ALL \
+            --security-opt=no-new-privileges --entrypoint strace \
+            pkgcage/node-sandbox:latest -f -tt -e trace=execve,openat,connect \
+            node -e "require('child_process').execSync('id')" 2>&1 | tee trace.log
+          grep -q 'execve("/bin/sh"' trace.log
+
+      - name: Network isolation
+        if: ${{ !cancelled() }}
+        run: |
+          docker network create --internal pkgcage-test
+          GW=$(docker network inspect pkgcage-test -f '{{(index .IPAM.Config 0).Gateway}}')
+          python3 -m http.server 8000 >/dev/null 2>&1 &
+          sleep 2
+          curl -sf http://127.0.0.1:8000 >/dev/null
+          docker run --rm -i --network pkgcage-test python:3.12-slim python - "$GW" <<'EOF'
+          import socket, sys
+          failed = False
+          for host, port in [("1.1.1.1", 443), ("169.254.169.254", 80), (sys.argv[1], 8000)]:
+              try:
+                  socket.create_connection((host, port), 3).close()
+                  print("REACHABLE", host, port)
+                  failed = True
+              except OSError as error:
+                  print("blocked", host, port, error)
+          sys.exit(1 if failed else 0)
+          EOF
+
+      - name: End to end sandbox detection
+        if: ${{ !cancelled() }}
+        run: python scripts/sandbox_e2e.py 2>&1 | tee e2e.log
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: sandbox-evidence
+          path: |
+            trace.log
+            e2e.log
+          if-no-files-found: ignore

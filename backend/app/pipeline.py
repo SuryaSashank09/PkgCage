@@ -272,7 +272,9 @@ def run_scan_pipeline(
                 sink_log.extend(cached.get("sink_log") or [])
                 continue
 
-            queued = pkg.get("has_install_script") or len(findings_by_pkg[pkg["id"]]) > 0
+            prep = prep_by_pkg.get(pkg["id"]) or {}
+            has_archive = bool(prep.get("archive_path")) and pkg.get("ecosystem") in ("npm", "pypi")
+            queued = has_archive or pkg.get("has_install_script") or len(findings_by_pkg[pkg["id"]]) > 0
             if queued and pkg["analysis_status"] != "incomplete":
                 queued_pkgs.append(pkg)
             else:
