@@ -2,7 +2,7 @@
 
 **AICUXORA 2027 · Problem Statement ID 4: Software Supply Chain Security**
 
-**Zero-CVE behavioral supply chain security** for **npm**, **PyPI**, **Cargo**, **Go Modules**, **Maven**, **RubyGems**, and **Composer**, built with zero third-party runtime dependencies.
+**Zero-CVE behavioral supply chain security** for **npm**, **PyPI**, **Cargo**, **Go Modules**, **Maven**, **RubyGems**, and **Composer**, with a backend that has zero third-party runtime dependencies.
 
 ---
 
@@ -57,7 +57,7 @@ Advisory scanners only flag vulnerabilities that have already been discovered an
 │   └── tests/
 │       ├── test_pkgcage.py       # 16 core, adversarial evasion, auth & API integration tests
 │       └── test_backend_completion.py  # 8 cache, VR-8, sink, strace, CLI, schema & demo tests
-├── frontend/                     # Zero-dependency ES Modules SPA (:5173)
+├── frontend/                     # ES modules SPA, no build step (:5173). GSAP and Lenis are vendored
 ├── images/                       # sink.Dockerfile, node.Dockerfile, python.Dockerfile
 ├── demo/                         # Deterministic 8-scenario harmless synthetic attack showcase
 └── docs/                         # BRD.md, ARCHITECTURE.md, SECURITY_MODEL.md

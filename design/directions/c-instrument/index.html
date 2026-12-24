@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PkgCage: plant a fake key, score what leaves</title>
+<meta name="description" content="Self hosted scanner that scores every package in a lockfile from 0 to 100 and installs npm and PyPI packages beside fake secrets.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false"><defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path class="hatch-line" d="M-2 2l4-4M0 8l8-8M6 10l4-4"/></pattern></defs></svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<div class="wrap bar-top">
+<a class="brand" href="#main"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 3v18M21 3v18M3 6h4M17 6h4M8 9h8v7H8z"/></svg>PkgCage</a>
+<nav aria-label="Main"><a href="#pipeline">Pipeline</a><a href="#limits">Limits</a><a href="#docs">Docs</a><a class="signin" href="#signin">Sign in</a></nav>
+<fieldset class="theme"><legend class="vh">Theme</legend>
+<input type="radio" name="theme" id="t-auto" checked><label for="t-auto">System</label>
+<input type="radio" name="theme" id="t-light"><label for="t-light">Light</label>
+<input type="radio" name="theme" id="t-dark"><label for="t-dark">Dark</label></fieldset>
+</div>
+</header>
+<main id="main">
+<section class="wrap hero" aria-labelledby="h1">
+<div class="pitch">
+<h1 id="h1">Plant a fake key. If&nbsp;it leaves, the package scores&nbsp;100.</h1>
+<div class="pitch-side">
+<p>PkgCage reads your lockfile and scores each package from 0 to 100. It installs npm and PyPI packages in a container where every secret is fake, and fails the scan at the threshold you set.</p>
+<a class="cta" href="#scan">Scan a lockfile</a>
+</div>
+</div>
+<figure class="record">
+<figcaption><strong>Recorded test run</strong><span>GitHub Actions run 51513372938, 24 Dec 2026, commit f6a722c</span></figcaption>
+<ol class="run">
+<li class="step s1">
+<div class="head"><h2><span class="n">1</span>Key planted</h2><p class="src">From the test script</p></div>
+<dl class="cond">
+<div><dt>Container environment</dt><dd class="mono">AWS_SECRET_ACCESS_KEY</dd><dd>The value is fake.</dd></div>
+<div><dt>Package</dt><dd class="mono">pkgcage-e2e-mal-npm@1.0.0</dd></div>
+<div><dt>Its <span class="mono">postinstall</span> posts the key to</dt><dd class="mono">http://collector.invalid<wbr>/collect</dd></div>
+</dl>
+</li>
+<li class="step s2">
+<div class="ch-corner" aria-hidden="true">Channel</div><div class="ch ch-t" aria-hidden="true">Trace<span>system calls</span></div><div class="ch ch-s" aria-hidden="true">Sink<span>fake network</span></div>
+<div class="head"><h2><span class="n">2</span>Install runs</h2><p class="src">Logged by the trace</p></div>
+<div class="cell trace hit"><p class="stamp">t_ms 776 <span>execve</span></p><p class="mono">/usr/bin/sh <span class="nb">["sh", "-c",</span> <span class="nb">"npm install</span> <span class="nb">--offline</span> <span class="nb">--no-audit"...]</span></p></div>
+<div class="cell sink rest"><p>Nothing logged</p></div>
+</li>
+<li class="step s3">
+<div class="head"><h2><span class="n">3</span>Key is read</h2><p class="src src-no">Not logged</p></div>
+<div class="cell trace gap"><p><strong>No line in the trace.</strong> Reading an environment variable makes no system call.</p></div>
+<div class="cell sink rest"><p>Nothing logged</p></div>
+</li>
+<li class="step s4">
+<div class="head"><h2><span class="n">4</span>Key is posted</h2><p class="src">Logged by the sink</p></div>
+<div class="cell trace rest"><p>Nothing logged</p></div>
+<div class="cell sink hit"><p class="stamp">timestamp_ms 2096 <span>HTTP</span></p><p class="mono">POST /collect (36 bytes)<br>collector.invalid/collect</p><dl class="match"><div><dt>Canary match</dt><dd class="mono hot">AWS_SECRET_ACCESS_KEY</dd></div><div><dt>Encoding</dt><dd class="mono">plain</dd></div><div><dt>Action</dt><dd class="mono">recorded_and_dropped</dd></div></dl></div>
+</li>
+<li class="step s5">
+<div class="head"><h2><span class="n">5</span>Score is set</h2><p class="src">Logged finding</p></div>
+<div class="reading">
+<div class="read-t"><p class="big">100</p><p class="mono">SBX-CANARY-LEAK</p><p>100 points</p><p class="rule-note"><strong>Rule, not in the log.</strong> A canary leak forces the score to 100, which fails the scan at every threshold.</p></div>
+<svg class="vrule" aria-hidden="true" focusable="false"><svg x="100%" y="100%" overflow="visible"><path class="tick" d="M-16 0h-16"/></svg><svg x="100%" y="95%" overflow="visible"><path class="tick" d="M-16 0h-6"/></svg><svg x="100%" y="90%" overflow="visible"><path class="tick" d="M-16 0h-12"/></svg><svg x="100%" y="85%" overflow="visible"><path class="tick" d="M-16 0h-6"/></svg><svg x="100%" y="80%" overflow="visible"><path class="tick" d="M-16 0h-12"/></svg><svg x="100%" y="75%" overflow="visible"><path class="tick" d="M-16 0h-6"/></svg><svg x="100%" y="70%" overflow="visible"><path class="tick" d="M-16 0h-12"/></svg><svg x="100%" y="65%" overflow="visible"><path class="tick" d="M-16 0h-6"/></svg><svg x="100%" y="60%" overflow="visible"><path class="tick" d="M-16 0h-12"/></svg><svg x="100%" y="55%" overflow="visible"><path class="tick" d="M-16 0h-6"/></svg><svg x="100%" y="50%" overflow="visible"><path class="tick" d="M-16 0h-16"/></svg><svg x="100%" y="45%" overflow="visible"><path class="tick" d="M-16 0h-6"/></svg><svg x="100%" y="35%" overflow="visible"><path class="tick" d="M-16 0h-6"/></svg><svg x="100%" y="30%" overflow="visible"><path class="tick" d="M-16 0h-12"/></svg><svg x="100%" y="25%" overflow="visible"><path class="tick" d="M-16 0h-6"/></svg><svg x="100%" y="20%" overflow="visible"><path class="tick" d="M-16 0h-12"/></svg><svg x="100%" y="15%" overflow="visible"><path class="tick" d="M-16 0h-6"/></svg><svg x="100%" y="10%" overflow="visible"><path class="tick" d="M-16 0h-12"/></svg><svg x="100%" y="5%" overflow="visible"><path class="tick" d="M-16 0h-6"/></svg><svg x="100%" y="0%" overflow="visible"><path class="tick" d="M-16 0h-16"/></svg><svg x="100%" y="100%" overflow="visible"><text class="tn" x="-36" y="4" text-anchor="end">0</text></svg><svg x="100%" y="80%" overflow="visible"><text class="tn" x="-36" y="4" text-anchor="end">20</text></svg><svg x="100%" y="60%" overflow="visible"><text class="tn" x="-36" y="4" text-anchor="end">40</text></svg><svg x="100%" y="20%" overflow="visible"><text class="tn" x="-36" y="4" text-anchor="end">80</text></svg><svg x="100%" y="0%" overflow="visible"><text class="tn" x="-36" y="4" text-anchor="end">100</text></svg><svg x="100%" y="0" width="12" height="100%" overflow="visible"><rect class="bar" x="-12" y="40%" width="12" height="60%"/><rect class="f-critical" x="-12" y="0" width="12" height="40%"/><path class="jaw s-critical" d="M-20 0H4"/></svg><svg x="100%" y="40%" overflow="visible"><path class="gate" d="M-32 0H4"/><text class="tg" x="-36" y="4" text-anchor="end">gate 60</text></svg></svg>
+</div>
+</li>
+</ol>
+<p class="foot">Steps are in order, not to a time scale. The trace and the sink keep different clocks, so no interval between them is given. Gate 60 is the high threshold.</p>
+</figure>
+</section>
+
+<section class="wrap report" id="report" aria-labelledby="h-rep">
+<div class="verdict">
+<div class="v-main">
+<p class="fixture">Demo fixture, simulated sandbox</p>
+<h2 id="h-rep">Fail</h2>
+<p class="v-why">Two packages read at or past the gate: <span class="mono">lodah</span> at 100 and <span class="mono">@acme/internal-telemetry</span> at 65. One more was not fully measured.</p>
+</div>
+<dl class="sheet">
+<div><dt>Scan</dt><dd class="mono">scan_demo_pr42_fail</dd></div>
+<div><dt>Lockfile</dt><dd class="mono">package-lock.json v3</dd></div>
+<div><dt>Threshold</dt><dd>High, 60 and above</dd></div>
+<div><dt>Exit code</dt><dd>1</dd></div>
+<div><dt>Packages</dt><dd>16</dd></div>
+</dl>
+</div>
+<div class="tally">
+<div><h3>16 packages by severity</h3><ul><li><span class="sev sev-critical"><svg class="glyph g-critical" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="gf" x="1" y="1" width="14" height="14"/></svg><span>Critical</span></span><b>1</b></li><li><span class="sev sev-high"><svg class="glyph g-high" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="gf" x="1" y="5" width="14" height="10"/><rect class="go" x="1.75" y="1.75" width="12.5" height="12.5"/></svg><span>High</span></span><b>1</b></li><li><span class="sev sev-medium"><svg class="glyph g-medium" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="gf" x="1" y="8" width="14" height="7"/><rect class="go" x="1.75" y="1.75" width="12.5" height="12.5"/></svg><span>Medium</span></span><b>2</b></li><li><span class="sev sev-low"><svg class="glyph g-low" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="gf" x="1" y="12" width="14" height="3"/><rect class="go" x="1.75" y="1.75" width="12.5" height="12.5"/></svg><span>Low</span></span><b>12</b></li></ul></div>
+<div><h3>Also marked, already counted in the 16</h3><ul><li><span class="sev sev-incomplete"><svg class="glyph g-incomplete" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="go gd" x="1.75" y="1.75" width="12.5" height="12.5"/><path class="go" d="M4.5 11.5l7-7"/></svg><span>Incomplete</span></span><b>1</b></li><li><span class="sev sev-allowlisted"><svg class="glyph g-allowlisted" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="go" x="1.75" y="1.75" width="12.5" height="12.5"/><path class="go" d="M4.5 8.2l2.4 2.4 4.6-5"/></svg><span>Allowlisted</span></span><b>1</b></li></ul></div>
+</div>
+<table role="table">
+<caption><span class="cap-t">8 of 16 packages shown, highest score first</span><span class="key"><span><i class="k k-bar"></i>points up to the gate</span><span><i class="k k-past"></i>points past it, in the severity color</span><span><i class="k k-raw"></i>raw points not counted</span><span><i class="k k-unm"></i>not measured</span></span></caption>
+<thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col" class="c-pkg">Package</th><th role="columnheader" scope="col" class="c-score">Score</th><th role="columnheader" scope="col" class="c-scale"><span class="vh">Score on a scale from 0 to 100, gate at 60</span><svg class="axis" aria-hidden="true" focusable="false"><svg x="0%" y="100%" overflow="visible"><path class="tick" d="M0 0V-12"/></svg><svg x="5%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="10%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="15%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="20%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="25%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="30%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="35%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="40%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="45%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="50%" y="100%" overflow="visible"><path class="tick" d="M0 0V-12"/></svg><svg x="55%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="65%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="70%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="75%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="80%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="85%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="90%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="95%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="100%" y="100%" overflow="visible"><path class="tick" d="M0 0V-12"/></svg><svg x="60%" y="100%" overflow="visible"><path class="gate" d="M0 0V-16"/></svg><text class="tn" x="0%" y="12" text-anchor="start">0</text><text class="tg" x="60%" y="12" text-anchor="middle">gate 60</text><text class="tn" x="100%" y="12" text-anchor="end">100</text></svg></th><th role="columnheader" scope="col">Severity</th><th role="columnheader" scope="col">Role</th><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Rules</th></tr></thead>
+<tbody role="rowgroup">
+<tr role="row">
+<th role="rowheader" scope="row" class="c-pkg"><span class="pn">lodah</span><wbr><span class="pv">@4.17.21</span></th>
+<td role="cell" class="c-score"><span class="num">100</span><span class="note">raw 275, forced</span></td>
+<td role="cell" class="c-scale"><svg class="rule" aria-hidden="true" focusable="false"><line class="base" x1="0" x2="100%" y1="50%" y2="50%"/><line class="gate" x1="60%" x2="60%" y1="0" y2="100%"/><rect class="bar" x="0%" y="50%" width="60%" height="8" transform="translate(0 -4)"/><rect class="bar past f-critical" x="60%" y="50%" width="40%" height="8" transform="translate(0 -4)"/><svg x="100%" y="50%" overflow="visible"><path class="jaw s-critical" d="M0 -10V10"/></svg></svg></td>
+<td role="cell" class="c-sev" data-k="Severity"><span class="sev sev-critical"><svg class="glyph g-critical" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="gf" x="1" y="1" width="14" height="14"/></svg><span>Critical</span></span></td>
+<td role="cell" class="c-role" data-k="Role">Transitive</td>
+<td role="cell" class="c-status" data-k="Status">Complete</td>
+<td role="cell" class="c-rules" data-k="Rules"><ul class="rules"><li>REP-SIMILAR-NAME</li><li>STA-DECODED-EXEC</li><li>SBX-CANARY-LEAK</li><li class="more">4 more</li></ul></td></tr>
+<tr role="row">
+<th role="rowheader" scope="row" class="c-pkg"><span class="pn">@acme/internal-telemetry</span><wbr><span class="pv">@0.9.1</span></th>
+<td role="cell" class="c-score"><span class="num">65</span></td>
+<td role="cell" class="c-scale"><svg class="rule" aria-hidden="true" focusable="false"><line class="base" x1="0" x2="100%" y1="50%" y2="50%"/><line class="gate" x1="60%" x2="60%" y1="0" y2="100%"/><rect class="bar" x="0%" y="50%" width="60%" height="8" transform="translate(0 -4)"/><rect class="bar past f-high" x="60%" y="50%" width="5%" height="8" transform="translate(0 -4)"/><svg x="45%" y="50%" overflow="visible"><path class="cut" d="M0 -4V4"/></svg><svg x="55%" y="50%" overflow="visible"><path class="cut" d="M0 -4V4"/></svg><svg x="65%" y="50%" overflow="visible"><path class="jaw s-high" d="M0 -10V10"/></svg></svg></td>
+<td role="cell" class="c-sev" data-k="Severity"><span class="sev sev-high"><svg class="glyph g-high" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="gf" x="1" y="5" width="14" height="10"/><rect class="go" x="1.75" y="1.75" width="12.5" height="12.5"/></svg><span>High</span></span></td>
+<td role="cell" class="c-role" data-k="Role">Direct</td>
+<td role="cell" class="c-status" data-k="Status">Complete</td>
+<td role="cell" class="c-rules" data-k="Rules"><ul class="rules"><li>REP-DEP-CONFUSION</li><li>REP-NEW-RELEASE</li><li>STA-INSTALL-SCRIPT</li></ul></td></tr>
+<tr role="row">
+<th role="rowheader" scope="row" class="c-pkg"><span class="pn">chalks</span><wbr><span class="pv">@5.3.0</span></th>
+<td role="cell" class="c-score"><span class="num">59</span><span class="note">raw 65, capped</span></td>
+<td role="cell" class="c-scale"><svg class="rule" aria-hidden="true" focusable="false"><line class="base" x1="0" x2="100%" y1="50%" y2="50%"/><line class="gate" x1="60%" x2="60%" y1="0" y2="100%"/><rect class="bar" x="0%" y="50%" width="59%" height="8" transform="translate(0 -4)"/><svg x="25%" y="50%" overflow="visible"><path class="cut" d="M0 -4V4"/></svg><svg x="35%" y="50%" overflow="visible"><path class="cut" d="M0 -4V4"/></svg><svg x="50%" y="50%" overflow="visible"><path class="cut" d="M0 -4V4"/></svg><rect class="raw" x="59%" y="50%" width="6%" height="8" transform="translate(0 -4)"/><svg x="59%" y="50%" overflow="visible"><path class="jaw" d="M0 -10V10"/></svg></svg></td>
+<td role="cell" class="c-sev" data-k="Severity"><span class="sev sev-medium"><svg class="glyph g-medium" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="gf" x="1" y="8" width="14" height="7"/><rect class="go" x="1.75" y="1.75" width="12.5" height="12.5"/></svg><span>Medium</span></span></td>
+<td role="cell" class="c-role" data-k="Role">Transitive</td>
+<td role="cell" class="c-status" data-k="Status">Complete</td>
+<td role="cell" class="c-rules" data-k="Rules"><ul class="rules"><li>REP-SIMILAR-NAME</li><li>REP-NEW-RELEASE</li><li>REP-PUBLISHER-CHANGE</li><li>REP-REPO-MISMATCH</li></ul></td></tr>
+<tr role="row">
+<th role="rowheader" scope="row" class="c-pkg"><span class="pn">esbuild</span><wbr><span class="pv">@0.24.0</span></th>
+<td role="cell" class="c-score"><span class="num">40</span></td>
+<td role="cell" class="c-scale"><svg class="rule" aria-hidden="true" focusable="false"><line class="base" x1="0" x2="100%" y1="50%" y2="50%"/><line class="gate" x1="60%" x2="60%" y1="0" y2="100%"/><rect class="bar" x="0%" y="50%" width="40%" height="8" transform="translate(0 -4)"/><svg x="10%" y="50%" overflow="visible"><path class="cut" d="M0 -4V4"/></svg><svg x="40%" y="50%" overflow="visible"><path class="jaw" d="M0 -10V10"/></svg></svg></td>
+<td role="cell" class="c-sev" data-k="Severity"><span class="sev sev-medium"><svg class="glyph g-medium" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="gf" x="1" y="8" width="14" height="7"/><rect class="go" x="1.75" y="1.75" width="12.5" height="12.5"/></svg><span>Medium</span></span></td>
+<td role="cell" class="c-role" data-k="Role">Direct</td>
+<td role="cell" class="c-status" data-k="Status"><span class="sev sev-allowlisted"><svg class="glyph g-allowlisted" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="go" x="1.75" y="1.75" width="12.5" height="12.5"/><path class="go" d="M4.5 8.2l2.4 2.4 4.6-5"/></svg><span>Allowlisted</span></span></td>
+<td role="cell" class="c-rules" data-k="Rules"><ul class="rules"><li>STA-INSTALL-SCRIPT</li><li>SBX-UNEXPECTED-SHELL</li></ul></td></tr>
+<tr role="row">
+<th role="rowheader" scope="row" class="c-pkg"><span class="pn">axois</span><wbr><span class="pv">@1.6.1</span></th>
+<td role="cell" class="c-score"><span class="num">25</span></td>
+<td role="cell" class="c-scale"><svg class="rule" aria-hidden="true" focusable="false"><line class="base" x1="0" x2="100%" y1="50%" y2="50%"/><line class="gate" x1="60%" x2="60%" y1="0" y2="100%"/><rect class="bar" x="0%" y="50%" width="25%" height="8" transform="translate(0 -4)"/><svg x="25%" y="50%" overflow="visible"><path class="jaw" d="M0 -10V10"/></svg></svg></td>
+<td role="cell" class="c-sev" data-k="Severity"><span class="sev sev-low"><svg class="glyph g-low" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="gf" x="1" y="12" width="14" height="3"/><rect class="go" x="1.75" y="1.75" width="12.5" height="12.5"/></svg><span>Low</span></span></td>
+<td role="cell" class="c-role" data-k="Role">Transitive</td>
+<td role="cell" class="c-status" data-k="Status">Complete</td>
+<td role="cell" class="c-rules" data-k="Rules"><ul class="rules"><li>REP-SIMILAR-NAME</li></ul></td></tr>
+<tr role="row" class="is-incomplete">
+<th role="rowheader" scope="row" class="c-pkg"><span class="pn">native-fsevents-mac</span><wbr><span class="pv">@2.3.3</span></th>
+<td role="cell" class="c-score"><span class="num">10</span><span class="note">partial reading</span></td>
+<td role="cell" class="c-scale"><svg class="rule" aria-hidden="true" focusable="false"><line class="base" x1="0" x2="10%" y1="50%" y2="50%"/><rect class="unm" fill="url(#hatch)" x="10%" y="50%" width="90%" height="24" transform="translate(0 -12)"/><line class="gate" x1="60%" x2="60%" y1="0" y2="100%"/><rect class="bar" x="0%" y="50%" width="10%" height="8" transform="translate(0 -4)"/><svg x="10%" y="50%" overflow="visible"><path class="jaw" d="M0 -10V10"/></svg></svg><span class="unm-tag">not measured</span></td>
+<td role="cell" class="c-sev" data-k="Severity"><span class="sev sev-low"><svg class="glyph g-low" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="gf" x="1" y="12" width="14" height="3"/><rect class="go" x="1.75" y="1.75" width="12.5" height="12.5"/></svg><span>Low</span></span><span class="why">on what ran</span></td>
+<td role="cell" class="c-role" data-k="Role">Transitive</td>
+<td role="cell" class="c-status" data-k="Status"><span class="sev sev-incomplete"><svg class="glyph g-incomplete" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="go gd" x="1.75" y="1.75" width="12.5" height="12.5"/><path class="go" d="M4.5 11.5l7-7"/></svg><span>Incomplete</span></span><span class="why">Targets darwin, sandbox skipped</span></td>
+<td role="cell" class="c-rules" data-k="Rules"><ul class="rules"><li>STA-INSTALL-SCRIPT</li></ul></td></tr>
+<tr role="row">
+<th role="rowheader" scope="row" class="c-pkg"><span class="pn">express</span><wbr><span class="pv">@4.21.2</span></th>
+<td role="cell" class="c-score"><span class="num">0</span><span class="note">no findings</span></td>
+<td role="cell" class="c-scale"><svg class="rule" aria-hidden="true" focusable="false"><line class="base" x1="0" x2="100%" y1="50%" y2="50%"/><line class="gate" x1="60%" x2="60%" y1="0" y2="100%"/><svg x="0%" y="50%" overflow="visible"><path class="jaw" d="M0 -10V10"/></svg></svg></td>
+<td role="cell" class="c-sev" data-k="Severity"><span class="sev sev-low"><svg class="glyph g-low" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="gf" x="1" y="12" width="14" height="3"/><rect class="go" x="1.75" y="1.75" width="12.5" height="12.5"/></svg><span>Low</span></span></td>
+<td role="cell" class="c-role" data-k="Role">Direct</td>
+<td role="cell" class="c-status" data-k="Status">Complete</td>
+<td role="cell" class="c-rules" data-k="Rules">None</td></tr>
+<tr role="row">
+<th role="rowheader" scope="row" class="c-pkg"><span class="pn">lodash</span><wbr><span class="pv">@4.17.21</span></th>
+<td role="cell" class="c-score"><span class="num">0</span><span class="note">no findings</span></td>
+<td role="cell" class="c-scale"><svg class="rule" aria-hidden="true" focusable="false"><line class="base" x1="0" x2="100%" y1="50%" y2="50%"/><line class="gate" x1="60%" x2="60%" y1="0" y2="100%"/><svg x="0%" y="50%" overflow="visible"><path class="jaw" d="M0 -10V10"/></svg></svg></td>
+<td role="cell" class="c-sev" data-k="Severity"><span class="sev sev-low"><svg class="glyph g-low" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="gf" x="1" y="12" width="14" height="3"/><rect class="go" x="1.75" y="1.75" width="12.5" height="12.5"/></svg><span>Low</span></span></td>
+<td role="cell" class="c-role" data-k="Role">Transitive</td>
+<td role="cell" class="c-status" data-k="Status">Complete</td>
+<td role="cell" class="c-rules" data-k="Rules">None</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="wrap method" aria-labelledby="h-m">
+<div class="m-head">
+<h2 id="h-m">Points add up, unless a rule says otherwise</h2>
+<p>Each signal carries fixed points. Five readings from the demo fixture show how the points become a score, and where a rule overrides the sum.</p>
+</div>
+<div class="plate">
+<div class="plate-axis" aria-hidden="true"><span></span><div><svg class="axis" aria-hidden="true" focusable="false"><svg x="0%" y="100%" overflow="visible"><path class="tick" d="M0 0V-12"/></svg><svg x="5%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="10%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="15%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="20%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="25%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="30%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="35%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="40%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="45%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="50%" y="100%" overflow="visible"><path class="tick" d="M0 0V-12"/></svg><svg x="55%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="65%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="70%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="75%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="80%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="85%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="90%" y="100%" overflow="visible"><path class="tick" d="M0 0V-8"/></svg><svg x="95%" y="100%" overflow="visible"><path class="tick" d="M0 0V-4"/></svg><svg x="100%" y="100%" overflow="visible"><path class="tick" d="M0 0V-12"/></svg><svg x="60%" y="100%" overflow="visible"><path class="gate" d="M0 0V-16"/></svg><text class="tn" x="0%" y="12" text-anchor="start">0</text><text class="tg" x="60%" y="12" text-anchor="middle">gate 60</text><text class="tn" x="100%" y="12" text-anchor="end">100</text></svg></div><span></span></div>
+<ol class="cases">
+<li class="case"><div class="case-h"><h3>Added</h3><p class="mono">@acme/internal-telemetry</p></div><div class="case-s"><svg class="rule" aria-hidden="true" focusable="false"><line class="base" x1="0" x2="100%" y1="50%" y2="50%"/><line class="gate" x1="60%" x2="60%" y1="0" y2="100%"/><rect class="bar" x="0%" y="50%" width="60%" height="12" transform="translate(0 -6)"/><rect class="bar past f-high" x="60%" y="50%" width="5%" height="12" transform="translate(0 -6)"/><svg x="45%" y="50%" overflow="visible"><path class="cut" d="M0 -6V6"/></svg><svg x="55%" y="50%" overflow="visible"><path class="cut" d="M0 -6V6"/></svg><svg x="65%" y="50%" overflow="visible"><path class="jaw s-high" d="M0 -12V12"/></svg><svg x="65%" y="50%" overflow="visible"><text class="lab" y="-14" x="6" text-anchor="start">65</text></svg></svg></div><p class="case-t">Three signals fired and their points sum to 65. That is past the gate, so the scan fails.</p></li>
+<li class="case"><div class="case-h"><h3>Capped at 59</h3><p class="mono">chalks</p></div><div class="case-s"><svg class="rule" aria-hidden="true" focusable="false"><line class="base" x1="0" x2="100%" y1="50%" y2="50%"/><line class="gate" x1="60%" x2="60%" y1="0" y2="100%"/><rect class="bar" x="0%" y="50%" width="59%" height="12" transform="translate(0 -6)"/><svg x="25%" y="50%" overflow="visible"><path class="cut" d="M0 -6V6"/></svg><svg x="35%" y="50%" overflow="visible"><path class="cut" d="M0 -6V6"/></svg><svg x="50%" y="50%" overflow="visible"><path class="cut" d="M0 -6V6"/></svg><rect class="raw" x="59%" y="50%" width="6%" height="12" transform="translate(0 -6)"/><svg x="59%" y="50%" overflow="visible"><path class="jaw" d="M0 -12V12"/></svg><svg x="59%" y="50%" overflow="visible"><text class="lab" y="-14" x="-6" text-anchor="end">59</text></svg><svg x="65%" y="50%" overflow="visible"><text class="lab q" y="-14" x="6" text-anchor="start">raw 65</text></svg></svg></div><p class="case-t">A lookalike name, a new release, a new publisher and a mismatched repository add up to 65. Readings like these alone stop one point short of the gate.</p></li>
+<li class="case"><div class="case-h"><h3>Forced to 100</h3><p class="mono">lodah</p></div><div class="case-s"><svg class="rule" aria-hidden="true" focusable="false"><line class="base" x1="0" x2="100%" y1="50%" y2="50%"/><line class="gate" x1="60%" x2="60%" y1="0" y2="100%"/><rect class="bar" x="0%" y="50%" width="60%" height="12" transform="translate(0 -6)"/><rect class="bar past f-critical" x="60%" y="50%" width="40%" height="12" transform="translate(0 -6)"/><svg x="100%" y="50%" overflow="visible"><path class="jaw s-critical" d="M0 -12V12"/></svg><svg x="100%" y="50%" overflow="visible"><text class="lab" y="-14" x="-6" text-anchor="end">raw 275, reads 100</text></svg></svg></div><p class="case-t">The sandbox saw a fake key leave. The score becomes 100 whatever the sum was.</p></li>
+<li class="case"><div class="case-h"><h3>Not fully measured</h3><p class="mono">native-fsevents-mac</p></div><div class="case-s"><svg class="rule" aria-hidden="true" focusable="false"><line class="base" x1="0" x2="10%" y1="50%" y2="50%"/><rect class="unm" fill="url(#hatch)" x="10%" y="50%" width="90%" height="28" transform="translate(0 -14)"/><line class="gate" x1="60%" x2="60%" y1="0" y2="100%"/><rect class="bar" x="0%" y="50%" width="10%" height="12" transform="translate(0 -6)"/><svg x="10%" y="50%" overflow="visible"><path class="jaw" d="M0 -12V12"/></svg><svg x="10%" y="50%" overflow="visible"><text class="lab" y="-20" x="6" text-anchor="start">10 so far</text></svg></svg></div><p class="case-t">One signal reads 10, but this package targets darwin and the sandbox was skipped. The hatched span is unknown, so the row stays marked incomplete.</p></li>
+<li class="case"><div class="case-h"><h3>Zero</h3><p class="mono">express</p></div><div class="case-s"><svg class="rule" aria-hidden="true" focusable="false"><line class="base" x1="0" x2="100%" y1="50%" y2="50%"/><line class="gate" x1="60%" x2="60%" y1="0" y2="100%"/><svg x="0%" y="50%" overflow="visible"><path class="jaw" d="M0 -12V12"/></svg><svg x="0%" y="50%" overflow="visible"><text class="lab" y="-14" x="6" text-anchor="start">0</text></svg></svg></div><p class="case-t">No signal fired. That means no findings. It does not mean safe.</p></li>
+</ol>
+</div>
+</section>
+</main>
+<footer class="wrap base-sheet">
+<section id="pipeline" aria-labelledby="h-p"><h2 id="h-p">Pipeline</h2><ol><li>Parse lockfile</li><li>Fetch and verify hash</li><li>Reputation</li><li>Static analysis</li><li>Sandbox and sink</li><li>Score and gate</li><li>Report</li></ol></section>
+<section id="limits" aria-labelledby="h-l"><h2 id="h-l">Limits</h2><ul><li>System call tracing is partial.</li><li>The pull request gate does not run the sandbox.</li><li>Runtime analysis covers npm and PyPI only.</li></ul></section>
+</footer>
+</body>
+</html>

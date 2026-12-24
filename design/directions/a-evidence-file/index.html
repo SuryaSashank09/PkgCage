@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PkgCage: let the package steal a fake key first</title>
+  <meta name="description" content="Self hosted scanner that installs npm and PyPI packages beside planted secrets and files what each one did.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <svg class="defs" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-critical" viewBox="0 0 16 16"><path d="M5 1h6l4 4v6l-4 4H5l-4-4V5z" fill="currentColor"/></symbol>
+      <symbol id="i-high" viewBox="0 0 16 16"><path d="M8 1.5 15 14H1z" fill="currentColor"/></symbol>
+      <symbol id="i-medium" viewBox="0 0 16 16"><path d="M8 1.5 14.5 8 8 14.5 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M1.5 8h13L8 14.5z" fill="currentColor"/></symbol>
+      <symbol id="i-low" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+      <symbol id="i-gap" viewBox="0 0 16 16"><path d="M2 5V2h3M11 2h3v3M14 11v3h-3M5 14H2v-3M4.5 11.5l7-7" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+      <symbol id="i-allow" viewBox="0 0 16 16"><path d="M1.5 2h7l6 6-6 6h-7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="5" cy="8" r="1.25" fill="currentColor"/></symbol>
+      <pattern id="p-high" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="8" class="f-high"/></pattern>
+      <pattern id="p-medium" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="4" class="f-medium"/></pattern>
+    </defs>
+  </svg>
+    <header class="wrap top">
+      <a class="brand" href="#main">PkgCage</a>
+      <nav class="nav" aria-label="Main">
+        <a href="#pipeline">Pipeline</a><a href="#limits">Limits</a><a href="#docs">Docs</a><a href="#login">Sign in</a>
+      </nav>
+      <fieldset class="theme">
+        <legend class="vh">Theme</legend>
+        <label><input type="radio" name="theme" id="theme-auto" checked>Auto</label>
+        <label><input type="radio" name="theme" id="theme-light">Light</label>
+        <label><input type="radio" name="theme" id="theme-dark">Dark</label>
+      </fieldset>
+    </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap hero">
+      <div class="pitch">
+        <h1>Let the package steal a&nbsp;fake&nbsp;key before it meets a&nbsp;real&nbsp;one</h1>
+        <p class="lede">PkgCage installs the npm and PyPI packages in your lockfile inside a closed Docker container with planted keys. The report files what each one did and marks what it could not see.</p>
+        <a class="button" href="#scanner">Scan a lockfile</a>
+        <dl class="key">
+          <dt class="k-canary"></dt><dd>The planted key, and the finding it sets off</dd>
+          <dt class="k-logged"></dt><dd>Logged during the run</dd>
+          <dt class="k-declared"></dt><dd>Test setup or scoring rule, not in the log</dd>
+          <dt class="k-gap"></dt><dd>Out card: it holds the place of a missing record</dd>
+        </dl>
+      </div>
+      <section class="file" aria-labelledby="run-title">
+        <div class="file-head">
+          <h2 id="run-title">Recorded test run</h2><span>Exhibits 1 to 7</span>
+          <p>GitHub Actions run 51513372938, 24 Dec 2026, commit f6a722c</p>
+        </div>
+        <ol class="leaves">
+            <li class="leaf">
+              <div class="leaf-body"><span class="num"><span class="vh">Exhibit </span>1</span><h3>Fake key planted</h3><p><mark class="canary">AWS_SECRET_ACCESS_KEY</mark> is set in the container environment. The value is fake.</p></div>
+              <div class="tab"><b><span class="vh">Source: </span>Test script</b><span>Setup</span></div>
+            </li>
+            <li class="leaf">
+              <div class="leaf-body"><span class="num"><span class="vh">Exhibit </span>2</span><h3>Package put in place</h3><p><code>pkgcage-e2e-mal-npm@1.0.0</code> carries a <code>postinstall</code> script that posts that variable to <code>http://collector.invalid<wbr>/collect</code>.</p></div>
+              <div class="tab"><b><span class="vh">Source: </span>Test script</b><span>Setup</span></div>
+            </li>
+            <li class="leaf">
+              <div class="leaf-body"><span class="num"><span class="vh">Exhibit </span>3</span><h3>Install starts</h3><p><code>execve /usr/bin/sh ["sh", <span class="nb">"-c",</span> "npm install <span class="nb">--offline</span> <span class="nb">--no-audit"...]</span></code></p></div>
+              <div class="tab logged"><b><span class="vh">Source: </span>Trace</b><span>Logged at t_ms 776</span></div>
+            </li>
+            <li class="leaf out">
+              <div class="leaf-body"><span class="num"><span class="vh">Exhibit </span>4</span><h3>Key read: nothing on file</h3><p>Reading an environment variable makes no system call, so the trace has no line for it. Exhibit 5 is the proof that the key was taken.</p></div>
+              <div class="tab"><b><span class="vh">Source: </span>No source</b><span>Not logged</span></div>
+            </li>
+            <li class="leaf">
+              <div class="leaf-body"><span class="num"><span class="vh">Exhibit </span>5</span><h3>Fake key arrives at the sink</h3><p><code>POST /collect (36 bytes)</code> to <code>collector.invalid/collect</code>. The body matched <mark class="canary">AWS_SECRET_ACCESS_KEY</mark>, encoding <code>plain</code>. Action: <code>recorded_and_dropped</code>.</p></div>
+              <div class="tab logged"><b><span class="vh">Source: </span>Sink</b><span>Logged at timestamp_ms 2096</span></div>
+            </li>
+            <li class="leaf">
+              <div class="leaf-body"><span class="num"><span class="vh">Exhibit </span>6</span><h3>Finding filed</h3><p><mark class="canary">SBX-CANARY-LEAK</mark>, 100 points.</p></div>
+              <div class="tab logged"><b><span class="vh">Source: </span>Findings</b><span>Logged</span></div>
+            </li>
+            <li class="leaf">
+              <div class="leaf-body"><span class="num"><span class="vh">Exhibit </span>7</span><h3>What the rule does with it</h3><p>A canary leak forces the score to 100, which fails the scan at every threshold.</p></div>
+              <div class="tab"><b><span class="vh">Source: </span>Scoring rule</b><span>Not in the log</span></div>
+            </li>
+        </ol>
+        <p class="file-foot">The trace and the sink keep separate clocks, so their times cannot be compared.</p>
+      </section>
+    </div>
+
+  <section class="wrap section" id="report" aria-labelledby="report-title">
+    <div class="section-head">
+      <h2 id="report-title">Every finding is filed under the step that made it</h2>
+      <p>Demo fixture, simulated sandbox. No package was installed to make this report.</p>
+    </div>
+    <div class="sheet">
+      <div class="cover">
+        <p class="verdict"><span>Verdict</span><strong>FAIL</strong><span>Exit 1</span></p>
+        <div class="reason">
+          <h3>Two packages reached the threshold: lodah and @acme/internal-telemetry</h3>
+          <p>One more package has an incomplete record. It is not counted as a pass.</p>
+        </div>
+        <dl class="meta">
+          <dt>Scan</dt><dd><code>scan_demo_pr42_fail</code></dd>
+          <dt>Lockfile</dt><dd><code>package-lock.json v3</code></dd>
+          <dt>Threshold</dt><dd>High (60+)</dd>
+          <dt>Packages</dt><dd>16</dd>
+        </dl>
+      </div>
+      <div class="drawer">
+        <div class="cards" aria-hidden="true"><svg><rect width="100%" height="100%" class="f-critical"/></svg><svg><rect width="100%" height="100%" fill="url(#p-high)"/></svg><svg><rect width="100%" height="100%" fill="url(#p-medium)"/></svg><svg><rect width="100%" height="100%" fill="url(#p-medium)"/></svg><svg><rect width="100%" height="100%" fill="none" stroke-width="3" class="o-low"/></svg><svg class="up"><rect width="100%" height="100%" stroke-width="4" stroke-dasharray="4 4" class="o-gap"/></svg><svg><rect width="100%" height="100%" fill="none" stroke-width="3" class="o-low"/></svg><svg><rect width="100%" height="100%" fill="none" stroke-width="3" class="o-low"/></svg><svg><rect width="100%" height="100%" fill="none" stroke-width="3" class="o-low"/></svg><svg><rect width="100%" height="100%" fill="none" stroke-width="3" class="o-low"/></svg><svg><rect width="100%" height="100%" fill="none" stroke-width="3" class="o-low"/></svg><svg><rect width="100%" height="100%" fill="none" stroke-width="3" class="o-low"/></svg><svg><rect width="100%" height="100%" fill="none" stroke-width="3" class="o-low"/></svg><svg><rect width="100%" height="100%" fill="none" stroke-width="3" class="o-low"/></svg><svg><rect width="100%" height="100%" fill="none" stroke-width="3" class="o-low"/></svg><svg><rect width="100%" height="100%" fill="none" stroke-width="3" class="o-low"/></svg></div>
+        <ul class="tally" aria-label="Packages by severity">
+          <li class="critical"><svg width="16" height="16" aria-hidden="true"><use href="#i-critical"/></svg>1 critical</li><li class="high"><svg width="16" height="16" aria-hidden="true"><use href="#i-high"/></svg>1 high</li><li class="medium"><svg width="16" height="16" aria-hidden="true"><use href="#i-medium"/></svg>2 medium</li><li class="low"><svg width="16" height="16" aria-hidden="true"><use href="#i-low"/></svg>12 low</li>
+          <li class="also">Counted in the bands above:</li><li class="gap"><svg width="16" height="16" aria-hidden="true"><use href="#i-gap"/></svg>1 incomplete</li><li class="allow"><svg width="16" height="16" aria-hidden="true"><use href="#i-allow"/></svg>1 allowlisted</li>
+        </ul>
+      </div>
+      <table class="table" role="table">
+        <caption role="caption"><b>8 of 16 packages shown.</b> A score of 0 means no findings, not that the package is safe.</caption>
+        <thead role="rowgroup">
+          <tr role="row"><th role="columnheader" scope="col">Package</th><th role="columnheader" scope="col">Score</th><th role="columnheader" scope="col">Severity</th><th role="columnheader" scope="col">Reputation</th><th role="columnheader" scope="col">Static</th><th role="columnheader" scope="col">Sandbox</th><th role="columnheader" scope="col">Status</th></tr>
+        </thead>
+        <tbody role="rowgroup">
+              <tr role="row">
+                <th role="rowheader" scope="row"><code>lodah@4.17.21</code><small>Transitive. 4 more rules not shown</small></th>
+                <td role="cell" data-label="Score"><div><b>100</b><small>raw 275, forced</small></div></td>
+                <td role="cell" data-label="Severity"><span class="sev critical"><svg width="16" height="16" aria-hidden="true"><use href="#i-critical"/></svg>Critical</span></td>
+                <td role="cell" data-label="Reputation"><div><code>REP-SIMILAR-NAME</code></div></td>
+                <td role="cell" data-label="Static"><div><code>STA-DECODED-EXEC</code></div></td>
+                <td role="cell" data-label="Sandbox"><div><mark class="canary">SBX-CANARY-LEAK</mark></div></td>
+                <td role="cell" data-label="Status"><span>Complete</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row"><code>@acme/internal-telemetry@0.9.1</code><small>Direct</small></th>
+                <td role="cell" data-label="Score"><div><b>65</b></div></td>
+                <td role="cell" data-label="Severity"><span class="sev high"><svg width="16" height="16" aria-hidden="true"><use href="#i-high"/></svg>High</span></td>
+                <td role="cell" data-label="Reputation"><div><code>REP-DEP-CONFUSION</code><code>REP-NEW-RELEASE</code></div></td>
+                <td role="cell" data-label="Static"><div><code>STA-INSTALL-SCRIPT</code></div></td>
+                <td role="cell" data-label="Sandbox"><div><span class="quiet">No finding</span></div></td>
+                <td role="cell" data-label="Status"><span>Complete</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row"><code>chalks@5.3.0</code><small>Transitive</small></th>
+                <td role="cell" data-label="Score"><div><b>59</b><small>raw 65, capped</small></div></td>
+                <td role="cell" data-label="Severity"><span class="sev medium"><svg width="16" height="16" aria-hidden="true"><use href="#i-medium"/></svg>Medium</span></td>
+                <td role="cell" data-label="Reputation"><div><code>REP-SIMILAR-NAME</code><code>REP-NEW-RELEASE</code><code>REP-PUBLISHER-CHANGE</code><code>REP-REPO-MISMATCH</code></div></td>
+                <td role="cell" data-label="Static"><div><span class="quiet">No finding</span></div></td>
+                <td role="cell" data-label="Sandbox"><div><span class="quiet">Not run</span></div></td>
+                <td role="cell" data-label="Status"><span>Complete</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row"><code>esbuild@0.24.0</code><small>Direct</small></th>
+                <td role="cell" data-label="Score"><div><b>40</b></div></td>
+                <td role="cell" data-label="Severity"><span class="sev medium"><svg width="16" height="16" aria-hidden="true"><use href="#i-medium"/></svg>Medium</span></td>
+                <td role="cell" data-label="Reputation"><div><span class="quiet">No finding</span></div></td>
+                <td role="cell" data-label="Static"><div><code>STA-INSTALL-SCRIPT</code></div></td>
+                <td role="cell" data-label="Sandbox"><div><code>SBX-UNEXPECTED-SHELL</code></div></td>
+                <td role="cell" data-label="Status"><span class="sev allow"><svg width="16" height="16" aria-hidden="true"><use href="#i-allow"/></svg>Allowlisted</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row"><code>axois@1.6.1</code><small>Transitive</small></th>
+                <td role="cell" data-label="Score"><div><b>25</b></div></td>
+                <td role="cell" data-label="Severity"><span class="sev low"><svg width="16" height="16" aria-hidden="true"><use href="#i-low"/></svg>Low</span></td>
+                <td role="cell" data-label="Reputation"><div><code>REP-SIMILAR-NAME</code></div></td>
+                <td role="cell" data-label="Static"><div><span class="quiet">No finding</span></div></td>
+                <td role="cell" data-label="Sandbox"><div><span class="quiet">Not run</span></div></td>
+                <td role="cell" data-label="Status"><span>Complete</span></td>
+              </tr>
+              <tr role="row" class="out">
+                <th role="rowheader" scope="row"><code>native-fsevents-mac@2.3.3</code><small>Transitive</small></th>
+                <td role="cell" data-label="Score"><div><b>10</b><small>from a partial record</small></div></td>
+                <td role="cell" data-label="Severity"><span class="sev low"><svg width="16" height="16" aria-hidden="true"><use href="#i-low"/></svg>Low</span></td>
+                <td role="cell" data-label="Reputation"><div><span class="quiet">No finding</span></div></td>
+                <td role="cell" data-label="Static"><div><code>STA-INSTALL-SCRIPT</code></div></td>
+                <td role="cell" data-label="Sandbox"><div><b>Nothing on file</b><small>Targets darwin, sandbox skipped</small></div></td>
+                <td role="cell" data-label="Status"><span class="sev"><svg width="16" height="16" aria-hidden="true"><use href="#i-gap"/></svg>Incomplete</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row"><code>express@4.21.2</code><small>Direct</small></th>
+                <td role="cell" data-label="Score"><div><b>0</b></div></td>
+                <td role="cell" data-label="Severity"><span class="sev low"><svg width="16" height="16" aria-hidden="true"><use href="#i-low"/></svg>Low</span></td>
+                <td role="cell" data-label="Reputation"><div><span class="quiet">No finding</span></div></td>
+                <td role="cell" data-label="Static"><div><span class="quiet">No finding</span></div></td>
+                <td role="cell" data-label="Sandbox"><div><span class="quiet">Not run</span></div></td>
+                <td role="cell" data-label="Status"><span>Complete</span></td>
+              </tr>
+              <tr role="row">
+                <th role="rowheader" scope="row"><code>lodash@4.17.21</code><small>Transitive</small></th>
+                <td role="cell" data-label="Score"><div><b>0</b></div></td>
+                <td role="cell" data-label="Severity"><span class="sev low"><svg width="16" height="16" aria-hidden="true"><use href="#i-low"/></svg>Low</span></td>
+                <td role="cell" data-label="Reputation"><div><span class="quiet">No finding</span></div></td>
+                <td role="cell" data-label="Static"><div><span class="quiet">No finding</span></div></td>
+                <td role="cell" data-label="Sandbox"><div><span class="quiet">Not run</span></div></td>
+                <td role="cell" data-label="Status"><span>Complete</span></td>
+              </tr>
+        </tbody>
+      </table>
+      <div class="notes">
+        <p>Not run: the fixture has no sandbox run for this package, so an empty sandbox column is not a clean one.</p>
+        <p>Allowlisted: the package stays in the report and is left out of the gate.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="pipeline" aria-labelledby="pipeline-title">
+    <div class="section-head">
+      <h2 id="pipeline-title">What each step files, and where the record stops</h2>
+    </div>
+    <ol class="register">
+          <li><div class="step"><span class="num">1</span><h3>Parse lockfile</h3><p>Every package name and version, and who asked for it.</p></div></li>
+          <li><div class="step"><span class="num">2</span><h3>Fetch and verify hash</h3><p>The package archive, checked against the hash in the lockfile.</p></div></li>
+          <li><div class="step"><span class="num">3</span><h3>Reputation</h3><p>Rules that start with <code>REP</code>: names close to a popular one, new releases, changed publishers.</p></div></li>
+          <li><div class="step"><span class="num">4</span><h3>Static analysis</h3><p>Rules that start with <code>STA</code>: install scripts and hidden code, read without running any of it.</p></div></li>
+          <li><div class="step"><span class="num">5</span><h3>Sandbox and sink</h3><p>Rules that start with <code>SBX</code>, plus the trace and the sink log.</p></div>
+            <ul class="outs" id="limits" aria-label="Limits of the sandbox record">
+              <li class="outcard"><svg width="16" height="16" aria-hidden="true"><use href="#i-gap"/></svg><h4>System calls outside the trace</h4><p>Syscall tracing is partial. A quiet trace does not prove a quiet package.</p></li>
+              <li class="outcard"><svg width="16" height="16" aria-hidden="true"><use href="#i-gap"/></svg><h4>Pull request runs</h4><p>The pull request gate does not run the sandbox, so its report has no trace and no sink log.</p></li>
+              <li class="outcard"><svg width="16" height="16" aria-hidden="true"><use href="#i-gap"/></svg><h4>Other ecosystems</h4><p>Runtime analysis covers npm and PyPI only. Packages from anywhere else have no trace.</p></li>
+            </ul></li>
+          <li><div class="step"><span class="num">6</span><h3>Score and gate</h3><p>One score for each package, then a verdict and an exit code for the scan.</p></div></li>
+          <li><div class="step"><span class="num">7</span><h3>Report</h3><p>The same file as HTML and JSON, plus a software bill of materials.</p></div></li>
+    </ol>
+  </section>
+  </main>
+  <footer class="wrap foot"><span>PkgCage</span><span>Self hosted. Recorded run and demo fixture taken from commit f6a722c.</span></footer>
+</body>
+</html>

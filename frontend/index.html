@@ -2,30 +2,32 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:8000 http://localhost:8000; base-uri 'none'; form-action 'none';">
-  <title>PkgCage — Software Supply Chain Security Platform</title>
+  <title>PkgCage: test packages before you trust them</title>
+  <meta name="description" content="PkgCage checks lockfiles and can install npm and PyPI packages in a closed container with planted keys, so you can see what they do before you ship them.">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <script src="./js/theme-boot.js"></script>
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/layout.css">
   <link rel="stylesheet" href="./styles/components.css">
   <link rel="stylesheet" href="./styles/marketing.css">
 </head>
 <body>
-  <a href="#app-root" class="skip-link">Skip to main content</a>
-  <div id="app-root"></div>
+  <button type="button" class="skip-link" id="skip-link">Skip to main content</button>
+  <div id="app-root"><noscript>PkgCage needs JavaScript to show reports.</noscript></div>
 
-  <!-- Slide-over Package Evidence Drawer (shared across workspace) -->
-  <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
-  <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+  <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true" data-lenis-prevent>
     <div class="drawer-head">
-      <div style="min-width:0">
-        <div id="drawer-badges" class="badge-row"></div>
+      <div>
         <h2 id="drawer-title" class="drawer-title"></h2>
-        <div id="drawer-subtitle" class="drawer-subtitle"></div>
+        <p id="drawer-subtitle" class="small muted"></p>
+        <div id="drawer-badges" class="row"></div>
       </div>
-      <button type="button" class="btn btn-sm" id="drawer-close" aria-label="Close evidence panel">&times; Close</button>
+      <button type="button" class="btn" id="drawer-close">Close</button>
     </div>
-    <div id="drawer-body" class="drawer-body"></div>
+    <div id="drawer-body" class="drawer-body" tabindex="0" role="region" aria-label="Evidence"></div>
   </aside>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

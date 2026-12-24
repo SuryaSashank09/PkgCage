@@ -8,6 +8,8 @@ const DEFAULT_BASE = window.location.port === "8000"
 
 export const API_BASE = DEFAULT_BASE;
 const REQUEST_TIMEOUT_MS = 30000;
+// Sandbox runs take up to 120 s for each package, so a scan may run far longer than other requests.
+const SCAN_TIMEOUT_MS = 30 * 60 * 1000;
 const TOKEN_KEY = "pkgcage_session_token";
 
 export function getToken() {
@@ -20,7 +22,19 @@ export function setToken(token) {
   } catch { /* storage blocked */ }
 }
 
+/** Reads are retried twice when the connection is refused. Writes never are, so nothing runs twice. */
 async function request(path, options = {}) {
+  if (options.method) return send(path, options);
+  for (const wait of [300, 900]) {
+    try { return await send(path, options); } catch (err) {
+      if (!err.offline) throw err;
+      await new Promise(r => setTimeout(r, wait));
+    }
+  }
+  return send(path, options);
+}
+
+async function send(path, options) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs || REQUEST_TIMEOUT_MS);
   const tok = getToken();
@@ -57,8 +71,8 @@ async function request(path, options = {}) {
     }
     return data;
   } catch (err) {
-    if (err && err.name === "AbortError") throw new Error("Request timed out while waiting for the PkgCage backend.");
-    if (err instanceof TypeError) throw new Error(`Network error reaching ${API_BASE || window.location.origin}. Confirm the backend is running.`);
+    if (err && err.name === "AbortError") { const e = new Error("PkgCage took too long to answer. Check that the backend is still running, then try again."); e.timeout = true; throw e; }
+    if (err instanceof TypeError) { const e = new Error(`Can't reach the backend at ${API_BASE || window.location.origin}. Start it, then try again.`); e.offline = true; throw e; }
     throw err;
   } finally {
     clearTimeout(timer);
@@ -109,7 +123,7 @@ export const api = {
   // Scanning
   listScans: () => request("/api/v1/scans"),
   getScan: id => request(`/api/v1/scans/${encodeURIComponent(id)}`),
-  createScan: payload => request("/api/v1/scans", { method: "POST", body: JSON.stringify(payload) }),
+  createScan: payload => request("/api/v1/scans", { method: "POST", body: JSON.stringify(payload), timeoutMs: SCAN_TIMEOUT_MS }),
   deleteScan: id => request(`/api/v1/scans/${encodeURIComponent(id)}`, { method: "DELETE" }),
   diffScans: (base, head) => request(`/api/v1/scans/diff?base=${encodeURIComponent(base)}&head=${encodeURIComponent(head)}`),
   exportUrl: (id, fmt) => `${API_BASE}/api/v1/scans/${encodeURIComponent(id)}/export/${encodeURIComponent(fmt)}`,

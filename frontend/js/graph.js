@@ -4,7 +4,7 @@
  * safe highlight dimming, focus preservation on re-render, and EC-1 empty state.
  */
 
-import { esc, sevGlyph } from "./utils.js";
+import { clampScore, esc, markSvg, safeSev } from "./utils.js";
 
 export function mountGraph(containerEl, report, options = {}) {
   if (!containerEl || !report) return null;
@@ -13,6 +13,7 @@ export function mountGraph(containerEl, report, options = {}) {
     highlightedId: options.highlightedId || null,
     view: { tx: 0, ty: 0, scale: 1 },
     bounds: { w: 960, h: 390 },
+    pos: new Map(),
   };
   const onSelectPkg = options.onSelectPkg || (() => {});
 
@@ -40,14 +41,42 @@ export function mountGraph(containerEl, report, options = {}) {
     applyTransform();
   }
 
+  /** Opening view: labels stay readable. Fit shows everything at once. */
+  function home() {
+    const w = wrap.clientWidth || 900, one = state.bounds.w <= w;
+    wrap.style.height = `${Math.round(Math.max(320, Math.min(720, state.bounds.h)))}px`;
+    const h = wrap.clientHeight;
+    state.view = { scale: 1, tx: one ? (w - state.bounds.w) / 2 : 0, ty: state.bounds.h <= h ? (h - state.bounds.h) / 2 : Math.min(0, h / 2 - (state.pos.get(report.scan.project_name)?.y ?? 0) - 23) };
+    applyTransform();
+  }
+
+  function pan(dx, dy) { state.view.tx += dx; state.view.ty += dy; applyTransform(); }
+
+  function zoom(by) {
+    const v = state.view, next = Math.max(0.28, Math.min(2.2, v.scale * by)), k = next / v.scale;
+    const cx = wrap.clientWidth / 2, cy = wrap.clientHeight / 2;
+    state.view = { scale: next, tx: cx - (cx - v.tx) * k, ty: cy - (cy - v.ty) * k };
+    applyTransform();
+  }
+
+  /** Bring a node into view when the keyboard reaches it. */
+  function reveal(id) {
+    const p = state.pos.get(id), { scale, tx, ty } = state.view;
+    if (!p) return;
+    const x = p.x * scale + tx, y = p.y * scale + ty, w = 196 * scale, h = 46 * scale, m = 12;
+    const dx = x < m ? m - x : x + w > wrap.clientWidth - m ? wrap.clientWidth - m - x - w : 0;
+    const dy = y < m ? m - y : y + h > wrap.clientHeight - m ? wrap.clientHeight - m - y - h : 0;
+    if (dx || dy) pan(dx, dy);
+  }
+
   function showPath(pkgId) {
     const pkg = (report.packages || []).find(p => p.id === pkgId);
     if (!pkg || !pathToast) return;
     const p0 = (pkg.paths && pkg.paths[0]) || [pkg.name];
     pathToast.innerHTML = `
-      <span style="color:var(--fg-subtle)">Path:</span>
+      <span class="muted">Pulled in by</span>
       <span class="mono">${p0.map(h => esc(h.replace(/^(npm:|pypi:)/, ""))).join(" &rarr; ")}</span>
-      <button type="button" class="btn btn-sm btn-ghost" id="dep-clear-path">Clear</button>
+      <button type="button" class="btn btn-s" id="dep-clear-path">Clear</button>
     `;
     pathToast.hidden = false;
     const cb = pathToast.querySelector("#dep-clear-path");
@@ -61,7 +90,7 @@ export function mountGraph(containerEl, report, options = {}) {
   function render() {
     const packages = report.packages || [];
     if (!packages.length) {
-      svg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" fill="#94a3b8" font-size="13" font-family="var(--font-sans)">No dependencies in lockfile (EC-1: empty dependency graph).</text>`;
+      svg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" font-size="14">This lockfile has no packages.</text>`;
       return;
     }
 
@@ -139,14 +168,16 @@ export function mountGraph(containerEl, report, options = {}) {
       });
     });
 
-    const colGap = 248, rowGap = 64, nodeW = 192, nodeH = 44, padX = 36, padY = 36;
+    const rowGap = 64, nodeW = 196, nodeH = 46, padX = 24, padY = 24;
     const sortedDepths = Array.from(layers.keys()).sort((a, b) => a - b);
+    const room = ((wrap.clientWidth || 900) - padX * 2 - nodeW) / Math.max(1, sortedDepths.length - 1);
+    const colGap = Math.max(248, Math.min(400, room));
     const maxRows = Math.max(1, ...Array.from(layers.values()).map(a => a.length));
-    const totalW = Math.max(720, sortedDepths.length * colGap + padX * 2);
-    const totalH = Math.max(340, maxRows * rowGap + padY * 2);
+    const totalW = (sortedDepths.length - 1) * colGap + nodeW + padX * 2;
+    const totalH = maxRows * rowGap + padY * 2 + (edges.some(e => e.cycle) ? 20 : 0);
     state.bounds = { w: totalW, h: totalH };
 
-    const pos = new Map();
+    const pos = state.pos = new Map();
     sortedDepths.forEach((d, ci) => {
       const arr = layers.get(d);
       const startY = (totalH - arr.length * rowGap) / 2 + (rowGap - nodeH) / 2;
@@ -182,17 +213,17 @@ export function mountGraph(containerEl, report, options = {}) {
       const dim = hasActiveHighlight && !isHi;
       if (e.cycle && e.from === e.to) {
         const sx = a.x + nodeW, sy = a.y + 12;
-        return `<path d="M ${sx} ${sy} C ${sx + 38} ${sy - 22}, ${sx + 38} ${sy + 42}, ${sx} ${sy + 22}" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="5 4" opacity="${dim ? 0.25 : 0.92}" marker-end="url(#dg-cycle)"/>
-          <text x="${sx + 34}" y="${sy + 14}" fill="#fbbf24" font-size="9" font-weight="700" font-family="var(--font-mono)">CYCLE</text>`;
+        return `<path d="M ${sx} ${sy} C ${sx + 38} ${sy - 22}, ${sx + 38} ${sy + 42}, ${sx} ${sy + 22}" fill="none" stroke="var(--m-medium)" stroke-width="1.8" stroke-dasharray="5 4" opacity="${dim ? 0.25 : 0.92}" marker-end="url(#dg-cycle)"/>
+          <text x="${sx + 34}" y="${sy + 14}" fill="var(--ink)" font-size="12">Cycle</text>`;
       }
       if (e.cycle) {
         const sx = a.x + nodeW / 2, sy = a.y + nodeH, tx = b.x + nodeW / 2, ty = b.y + nodeH;
         const my = Math.max(sy, ty) + 28;
-        return `<path d="M ${sx} ${sy} Q ${(sx + tx) / 2} ${my} ${tx} ${ty}" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="5 4" opacity="${dim ? 0.25 : 0.92}" marker-end="url(#dg-cycle)"/>
-          <text x="${(sx + tx) / 2}" y="${my - 3}" text-anchor="middle" fill="#fbbf24" font-size="9.5" font-weight="700" font-family="var(--font-mono)" opacity="${dim ? 0.3 : 1}">CYCLE (EC-4)</text>`;
+        return `<path d="M ${sx} ${sy} Q ${(sx + tx) / 2} ${my} ${tx} ${ty}" fill="none" stroke="var(--m-medium)" stroke-width="1.8" stroke-dasharray="5 4" opacity="${dim ? 0.25 : 0.92}" marker-end="url(#dg-cycle)"/>
+          <text x="${(sx + tx) / 2}" y="${my - 3}" text-anchor="middle" fill="var(--ink)" font-size="12" opacity="${dim ? 0.4 : 1}">Cycle</text>`;
       }
       const x1 = a.x + nodeW, y1 = a.y + nodeH / 2, x2 = b.x, y2 = b.y + nodeH / 2, cx = (x1 + x2) / 2;
-      const stroke = isHi ? "#38bdf8" : (e.unknown_parent ? "#c084fc" : "#3b5075");
+      const stroke = isHi ? "var(--ink)" : (e.unknown_parent ? "var(--gap-edge)" : "var(--edge)");
       return `<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="${stroke}" stroke-width="${isHi ? 2.6 : 1.5}" ${e.unknown_parent ? 'stroke-dasharray="4 3"' : ""} opacity="${dim ? 0.2 : 0.92}" marker-end="url(#${isHi ? "dg-hi" : "dg-arr"})"/>`;
     }).join("");
 
@@ -203,41 +234,35 @@ export function mountGraph(containerEl, report, options = {}) {
       const isUnk = id === "unknown";
       const isHi = hiNodes.has(id);
       const dim = hasActiveHighlight && !isHi;
-      let fill = "#152036", stroke = "#3b5075", accent = "#94a3b8", dash = "", l1 = id, l2 = report.scan.lockfile_format;
+      let fill = "var(--sheet)", stroke = "var(--edge)", dash = "", kind = "", sub = "var(--ink-2)", text = "var(--ink)", l1 = id, l2 = report.scan.lockfile_format;
       if (isRoot) {
-        fill = "#13243b"; stroke = "#38bdf8"; accent = "#38bdf8";
-        l1 = id.length > 22 ? `${id.slice(0, 21)}…` : id;
+        fill = "var(--ink)"; stroke = "var(--ink)"; text = "var(--board)"; sub = "var(--board)";
+        l1 = id.length > 20 ? `${id.slice(0, 19)}…` : id;
       } else if (isUnk) {
-        fill = "#211936"; stroke = "#c084fc"; accent = "#c084fc"; dash = 'stroke-dasharray="5 3"';
-        l1 = "unknown parent"; l2 = "FR-7 metadata gap";
+        kind = "incomplete"; l1 = "Unknown parent"; l2 = "Not in the lockfile";
       } else if (pkg) {
-        l1 = pkg.name.length > 21 ? `${pkg.name.slice(0, 20)}…` : pkg.name;
-        const verShort = String(pkg.version).length > 10 ? `${String(pkg.version).slice(0, 9)}…` : pkg.version;
-        l2 = `@${verShort} · score ${Math.max(0, Math.min(100, Number(pkg.score) || 0))}`;
-        if (pkg.allowlisted) { fill = "#122638"; stroke = "#38bdf8"; accent = "#38bdf8"; }
-        else if (pkg.analysis_status === "incomplete") { fill = "#231a36"; stroke = "#c084fc"; accent = "#c084fc"; dash = 'stroke-dasharray="5 3"'; }
-        else if (pkg.severity === "critical") { fill = "#2c141d"; stroke = "#f87171"; accent = "#f87171"; }
-        else if (pkg.severity === "high") { fill = "#2b1b15"; stroke = "#fb923c"; accent = "#fb923c"; }
-        else if (pkg.severity === "medium") { fill = "#2b2214"; stroke = "#fbbf24"; accent = "#fbbf24"; }
-        else { fill = "#132227"; stroke = "#2e6b56"; accent = "#4ade80"; }
+        l1 = pkg.name.length > 18 ? `${pkg.name.slice(0, 17)}…` : pkg.name;
+        l2 = `Score ${clampScore(pkg.score)}${pkg.analysis_status === "incomplete" ? " so far" : ""}`;
+        kind = pkg.analysis_status === "incomplete" ? "incomplete" : pkg.allowlisted ? "allow" : safeSev(pkg.severity);
+        if (["critical", "high"].includes(kind)) stroke = `var(--m-${kind})`;
       }
-      const glyph = isRoot ? "[R]" : isUnk ? "[?]" : sevGlyph(pkg);
-      const interactive = pkg ? `tabindex="0" role="button" data-node-id="${esc(pkg.id)}" aria-label="${esc(`${pkg.name} ${pkg.version}, score ${pkg.score}, ${pkg.severity}`)}"` : "";
+      if (kind === "incomplete") { fill = "var(--gap)"; stroke = "var(--gap-edge)"; text = sub = "var(--on-gap)"; dash = 'stroke-dasharray="5 4"'; }
+      const interactive = pkg ? `tabindex="0" role="button" data-node-id="${esc(pkg.id)}" aria-label="${esc(`${pkg.name} ${pkg.version}, score ${pkg.score}, ${pkg.analysis_status === "incomplete" ? "incomplete" : pkg.severity}`)}"` : "";
       return `
-        <g class="graph-node" transform="translate(${p.x},${p.y})" opacity="${dim ? 0.25 : 1}" ${interactive}>
-          <rect width="${nodeW}" height="${nodeH}" rx="${pkg && pkg.severity === "critical" ? 3 : 8}" fill="${fill}" stroke="${isHi ? "#38bdf8" : stroke}" stroke-width="${isHi ? 2.4 : 1.5}" ${dash}/>
-          <rect width="5" height="${nodeH}" rx="2" fill="${accent}"/>
-          <text x="14" y="18" fill="#f8fafc" font-size="11.5" font-weight="600" font-family="var(--font-mono)">${esc(l1)}</text>
-          <text x="14" y="33" fill="#94a3b8" font-size="10.2" font-family="var(--font-mono)">${esc(glyph)} ${esc(l2)}</text>
+        <g class="graph-node" transform="translate(${p.x},${p.y})" opacity="${dim ? 0.35 : 1}" ${interactive}>
+          <rect class="g-box" width="${nodeW}" height="${nodeH}" rx="4" fill="${fill}" stroke="${isHi ? "var(--ink)" : stroke}" stroke-width="${isHi ? 3 : 1.5}" ${dash}/>
+          ${kind ? markSvg(kind).replace("<svg ", '<svg x="12" y="15" ') : ""}
+          <text x="${kind ? 36 : 14}" y="20" style="fill:${text}" font-size="13" font-weight="600">${esc(l1)}</text>
+          <text x="${kind ? 36 : 14}" y="36" style="fill:${sub}" font-size="12">${esc(l2)}</text>
         </g>
       `;
     }).join("");
 
     svg.innerHTML = `
       <defs>
-        <marker id="dg-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#3b5075"/></marker>
-        <marker id="dg-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#38bdf8"/></marker>
-        <marker id="dg-cycle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#fbbf24"/></marker>
+        <marker id="dg-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="var(--edge)"/></marker>
+        <marker id="dg-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="var(--ink)"/></marker>
+        <marker id="dg-cycle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="var(--ink)"/></marker>
       </defs>
       <g id="dep-graph-vp" transform="translate(${state.view.tx},${state.view.ty}) scale(${state.view.scale})">
         ${edgeSvg}
@@ -255,6 +280,7 @@ export function mountGraph(containerEl, report, options = {}) {
         const freshNode = Array.from(svg.querySelectorAll("[data-node-id]")).find(el => el.getAttribute("data-node-id") === id);
         onSelectPkg(id, freshNode || wrap);
       };
+      node.addEventListener("focus", () => reveal(id));
       node.addEventListener("click", e => { e.stopPropagation(); select(); });
       node.addEventListener("keydown", e => {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(); }
@@ -267,20 +293,20 @@ export function mountGraph(containerEl, report, options = {}) {
       state.mode = btn.getAttribute("data-gmode");
       containerEl.querySelectorAll("[data-gmode]").forEach(b => {
         const active = b === btn;
-        b.classList.toggle("btn-active", active);
         b.setAttribute("aria-pressed", String(active));
       });
       render();
-      fit();
+      home();
     });
   });
 
   const zin = containerEl.querySelector("#dg-zoom-in");
   const zout = containerEl.querySelector("#dg-zoom-out");
   const zfit = containerEl.querySelector("#dg-fit");
-  if (zin) zin.addEventListener("click", () => { state.view.scale = Math.min(2.2, state.view.scale * 1.18); applyTransform(); });
-  if (zout) zout.addEventListener("click", () => { state.view.scale = Math.max(0.28, state.view.scale / 1.18); applyTransform(); });
+  if (zin) zin.addEventListener("click", () => zoom(1.18));
+  if (zout) zout.addEventListener("click", () => zoom(1 / 1.18));
   if (zfit) zfit.addEventListener("click", fit);
+  containerEl.querySelectorAll("[data-pan]").forEach(b => b.addEventListener("click", () => { const [x, y] = b.dataset.pan.split(",").map(Number); pan(x * 120, y * 90); }));
 
   let drag = null;
   wrap.addEventListener("pointerdown", e => {
@@ -300,7 +326,7 @@ export function mountGraph(containerEl, report, options = {}) {
   wrap.addEventListener("pointercancel", end);
 
   render();
-  fit();
+  home();
   if (state.highlightedId) showPath(state.highlightedId);
   return {
     fit,
@@ -309,13 +335,13 @@ export function mountGraph(containerEl, report, options = {}) {
         state.mode = "all";
         containerEl.querySelectorAll("[data-gmode]").forEach(b => {
           const active = b.getAttribute("data-gmode") === "all";
-          b.classList.toggle("btn-active", active);
-          b.setAttribute("aria-pressed", String(active));
+            b.setAttribute("aria-pressed", String(active));
         });
       }
       state.highlightedId = id;
       render();
-      fit();
+      home();
+      reveal(id);
       showPath(id);
     },
   };

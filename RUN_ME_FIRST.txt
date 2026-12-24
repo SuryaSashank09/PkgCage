@@ -1,0 +1,43 @@
+HOW TO RUN PKGCAGE ON THIS COMPUTER
+
+1. INSTALL TWO PROGRAMS (skip any you already have)
+   - Python 3.11 or newer: https://www.python.org/downloads/
+     On Windows, tick "Add python.exe to PATH" during the install.
+   - Node.js 20 or newer: https://nodejs.org/
+   Nothing else is needed. Do not run "npm install" or "pip install".
+
+2. UNZIP THE FOLDER
+   On Windows, right-click the zip and choose "Extract All".
+   Do not run it from inside the zip.
+
+3. START IT
+   Windows: open the PkgCage folder, click the address bar, type
+   powershell and press Enter. Then run:
+
+      powershell -ExecutionPolicy Bypass -File .\start.ps1
+
+   Mac or Linux: open two terminals in the PkgCage folder.
+
+      Terminal 1:  python3 backend/server.py
+      Terminal 2:  node frontend/server.js
+
+4. OPEN THE WEBSITE
+   http://127.0.0.1:5173
+
+5. SIGN IN WITH A DEMO ACCOUNT (or create your own)
+   Maintainer:         maya@pkgcage.local       PkgCage!2026
+   Security reviewer:  security@pkgcage.local   Review!2026
+   These passwords are public. Do not put this version on the internet.
+
+6. STOP IT
+   Press Ctrl+C in each window you started.
+
+GOOD TO KNOW
+- The demo scans work without internet and without Docker. Their sandbox
+  results are recorded examples, and the site labels them as simulated.
+- Scanning your own lockfile needs internet, to download the packages.
+- Running packages in the real sandbox needs Docker, plus the three images
+  described in SETUP_GUIDE.md, section 3. Without Docker, some packages are
+  marked "incomplete".
+- If the page says the backend isn't answering, check that nothing else is
+  using ports 8000 and 5173, then start it again.
