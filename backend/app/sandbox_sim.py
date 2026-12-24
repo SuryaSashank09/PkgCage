@@ -340,7 +340,14 @@ def run_docker_sandbox(
         try:
             # 1. Create internal network with NO internet route (SEC-5)
             subprocess.run(
-                [docker_bin, "network", "create", "--driver", "bridge", "--internal", "--label", "pkgcage.managed=true", net_name],
+                [
+                    docker_bin, "network", "create",
+                    "--driver", "bridge",
+                    "--internal",
+                    "-o", "com.docker.network.bridge.gateway_mode_ipv4=isolated",
+                    "--label", "pkgcage.managed=true",
+                    net_name,
+                ],
                 capture_output=True,
                 check=True,
                 timeout=15,

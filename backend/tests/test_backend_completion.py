@@ -55,7 +55,19 @@ def _make_tgz(files: dict[str, bytes], *, extra_tarinfo=None) -> bytes:
     return buf.getvalue()
 
 
+_DOCKER_UNAVAILABLE = {
+    "available": False,
+    "mode": "inert_simulation",
+    "detail": "Docker mocked unavailable in unit tests.",
+}
+
+
 class PkgCageCompletionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        for target in ("app.pipeline.probe_docker", "app.sandbox_sim.probe_docker"):
+            p = patch(target, return_value=_DOCKER_UNAVAILABLE)
+            p.start()
+            self.addCleanup(p.stop)
     def test_disk_cache_ttl_and_result_keying(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cache = DiskCache(Path(tmp), metadata_ttl_s=60)

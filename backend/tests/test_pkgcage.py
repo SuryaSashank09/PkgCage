@@ -11,6 +11,7 @@ import threading
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -42,7 +43,19 @@ import server as api_server
 VALID_SHA512 = "sha512-" + base64.b64encode(hashlib.sha512(b"pkgcage-test-digest").digest()).decode()
 
 
+_DOCKER_UNAVAILABLE = {
+    "available": False,
+    "mode": "inert_simulation",
+    "detail": "Docker mocked unavailable in unit tests.",
+}
+
+
 class PkgCageCoreTests(unittest.TestCase):
+    def setUp(self) -> None:
+        for target in ("app.pipeline.probe_docker", "app.sandbox_sim.probe_docker"):
+            p = patch(target, return_value=_DOCKER_UNAVAILABLE)
+            p.start()
+            self.addCleanup(p.stop)
     def test_at1_valid_npm_and_pypi_sbom_hex_hashes(self) -> None:
         r_npm = run_scan_pipeline(
             filename="package-lock.json",
@@ -277,6 +290,12 @@ class PkgCageCoreTests(unittest.TestCase):
 class PkgCageApiSecurityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        cls._patchers = [
+            patch("app.pipeline.probe_docker", return_value=_DOCKER_UNAVAILABLE),
+            patch("app.sandbox_sim.probe_docker", return_value=_DOCKER_UNAVAILABLE),
+        ]
+        for p in cls._patchers:
+            p.start()
         cls._tmpdir = tempfile.TemporaryDirectory()
         tmp = Path(cls._tmpdir.name)
         api_server.STORE = FileStore(scans_dir=tmp / "scans", policy_file=tmp / "policy.json")
@@ -291,6 +310,8 @@ class PkgCageApiSecurityTests(unittest.TestCase):
         cls.httpd.shutdown()
         cls.httpd.server_close()
         cls._tmpdir.cleanup()
+        for p in reversed(cls._patchers):
+            p.stop()
 
     def _req(self, method: str, path: str, body: dict | None = None, content_type: str = "application/json"):
         url = f"http://127.0.0.1:{self.port}{path}"
