@@ -1,0 +1,105 @@
+name: "PkgCage Supply Chain Scan"
+description: "Zero-CVE behavioral supply chain security scanner for lockfiles using static AST analysis, reputation checks, and isolated Docker sandboxes."
+
+inputs:
+  lockfile:
+    description: "Path to the lockfile to scan (e.g., package-lock.json or requirements.txt)"
+    required: true
+  fail-on:
+    description: "Severity threshold to fail on (critical, high, or medium)"
+    required: false
+    default: "high"
+  config:
+    description: "Path to pkgcage.yml on the base branch (AUTH-6)"
+    required: false
+    default: "pkgcage.yml"
+  github-token:
+    description: "Optional GITHUB_TOKEN for GitHub repository star/manifest checks (AUTH-3)"
+    required: false
+    default: ""
+  output-dir:
+    description: "Directory to write report.html, report.json, and sbom.cdx.json"
+    required: false
+    default: "pkgcage-report"
+  no-sandbox:
+    description: "Skip Docker sandbox execution"
+    required: false
+    default: "false"
+  offline:
+    description: "Skip live registry/GitHub network requests"
+    required: false
+    default: "false"
+
+outputs:
+  verdict:
+    description: "Scan verdict (PASS, FAIL, or INCOMPLETE)"
+    value: ${{ steps.run-scan.outputs.verdict }}
+  report-path:
+    description: "Directory containing report.html, report.json, and sbom.cdx.json"
+    value: ${{ steps.run-scan.outputs.report-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Resolve base-branch config (AUTH-6)
+      id: base-config
+      shell: bash
+      run: |
+        CONFIG_FILE="${{ inputs.config }}"
+        RESOLVED_CONFIG=""
+        if [ -n "${GITHUB_BASE_REF:-}" ] && git rev-parse --verify "origin/${GITHUB_BASE_REF}" >/dev/null 2>&1; then
+          if git cat-file -e "origin/${GITHUB_BASE_REF}:${CONFIG_FILE}" 2>/dev/null; then
+            TMP_CFG="$(mktemp /tmp/pkgcage_base_cfg_XXXXXX.yml)"
+            git show "origin/${GITHUB_BASE_REF}:${CONFIG_FILE}" > "${TMP_CFG}"
+            RESOLVED_CONFIG="${TMP_CFG}"
+          fi
+        elif [ -f "${CONFIG_FILE}" ]; then
+          RESOLVED_CONFIG="${CONFIG_FILE}"
+        fi
+        echo "path=${RESOLVED_CONFIG}" >> "$GITHUB_OUTPUT"
+
+    - name: Run PkgCage scan
+      id: run-scan
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        ARGS=(
+          "${{ github.action_path }}/backend/cli.py"
+          scan
+          "${{ inputs.lockfile }}"
+          --fail-on "${{ inputs.fail-on }}"
+          --output-dir "${{ inputs.output-dir }}"
+          --verbose
+        )
+        if [ -n "${{ steps.base-config.outputs.path }}" ]; then
+          ARGS+=(--config "${{ steps.base-config.outputs.path }}")
+        fi
+        if [ -n "${GITHUB_BASE_REF:-}" ]; then
+          ARGS+=(--base-branch "${GITHUB_BASE_REF}")
+        fi
+        if [ "${{ inputs.no-sandbox }}" = "true" ]; then
+          ARGS+=(--no-sandbox)
+        fi
+        if [ "${{ inputs.offline }}" = "true" ]; then
+          ARGS+=(--offline)
+        fi
+        set +e
+        python "${ARGS[@]}"
+        EXIT_CODE=$?
+        set -e
+        rm -f "${{ steps.base-config.outputs.path }}" 2>/dev/null || true
+        exit "${EXIT_CODE}"
+
+    - name: Upload PkgCage report artifacts (DR-5)
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: pkgcage-report
+        path: ${{ inputs.output-dir }}
+        retention-days: 14

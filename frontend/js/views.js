@@ -824,7 +824,7 @@ export function renderPolicy(root, ctx) {
           <div class="panel-head"><h2 class="panel-title">Add Allowlist Entry (BR-6 / BR-8)</h2></div>
           <form id="allow-form" class="panel-body stack" style="gap:10px">
             <div class="form-row">
-              <div class="field"><label for="al-eco">Ecosystem</label><select id="al-eco" class="input-select" style="max-width:none"><option value="npm">npm</option><option value="pypi">pypi</option></select></div>
+              <div class="field"><label for="al-eco">Ecosystem</label><select id="al-eco" class="input-select" style="max-width:none"><option value="npm">npm</option><option value="pypi">pypi</option><option value="cargo">cargo</option><option value="go">go</option><option value="maven">maven</option><option value="rubygems">rubygems</option><option value="composer">composer</option></select></div>
               <div class="field"><label for="al-name">Package Name</label><input id="al-name" class="input-text mono" required placeholder="esbuild"></div>
               <div class="field"><label for="al-ver">Version</label><input id="al-ver" class="input-text mono" required placeholder="0.24.0"></div>
             </div>

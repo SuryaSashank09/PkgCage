@@ -1,0 +1,8 @@
+# PkgCage Demo Gate Configuration (BR-4, BR-6, FR-12)
+threshold: high
+private_name_patterns:
+  - "@acme/*"
+  - "acme-internal-*"
+allow_incomplete: false
+source_branch: main
+allowlist: []

@@ -1,0 +1,3 @@
+# Harmless synthetic PyPI demo demonstrating typosquat + import-time leak (AT-6)
+requests==2.32.3
+reqeusts==2.32.3

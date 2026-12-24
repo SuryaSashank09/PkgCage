@@ -95,7 +95,7 @@ def parse_lockfile(filename: str, content: str, *, allow_fixture_meta: bool = Fa
         return _parse_pom_xml(filename, clean)
     if json_data is not None:
         return _parse_npm_lock(filename, fmt, json_data, allow_fixture_meta=allow_fixture_meta)
-    return _parse_requirements_txt(filename, clean)
+    return _parse_requirements_txt(filename, clean, allow_fixture_meta=allow_fixture_meta)
 
 
 def _node_path_to_name(path: str) -> str:
@@ -288,7 +288,8 @@ def _join_continuations(content: str) -> list[tuple[int, str]]:
     return logical
 
 
-def _parse_requirements_txt(filename: str, content: str) -> dict[str, Any]:
+def _parse_requirements_txt(filename: str, content: str, *, allow_fixture_meta: bool = False) -> dict[str, Any]:
+    from .fixtures import PYPI_IMPORT_FIXTURE_META
     project_name = "python-project"
     pkgs: dict[str, dict[str, Any]] = {}
     edges: list[dict[str, Any]] = []
@@ -386,6 +387,10 @@ def _parse_requirements_txt(filename: str, content: str) -> dict[str, Any]:
                     pkgs[pkg_id]["integrity"] = hash_list[0]
             continue
 
+        raw_meta = {"line": lineno}
+        if allow_fixture_meta and pkg_id in PYPI_IMPORT_FIXTURE_META:
+            raw_meta.update(PYPI_IMPORT_FIXTURE_META[pkg_id])
+
         pkgs[pkg_id] = {
             "id": pkg_id,
             "ecosystem": "pypi",
@@ -403,7 +408,7 @@ def _parse_requirements_txt(filename: str, content: str) -> dict[str, Any]:
             "incomplete_reason": None,
             "has_install_script": False,
             "os": None,
-            "raw_meta": {"line": lineno},
+            "raw_meta": raw_meta,
         }
         edges.append({"from": project_name, "to": pkg_id})
         if len(pkgs) > MAX_DEPENDENCIES:

@@ -27,6 +27,7 @@ yarn-error.log*
 
 # Generated local scan reports (keep root sample artifacts if desired)
 pkgcage-report/
+demo/out/
 *.log
 
 # OS & Editor noise

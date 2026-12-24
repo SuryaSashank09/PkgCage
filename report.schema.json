@@ -42,13 +42,14 @@
         "tool_version": { "type": "string" },
         "rules_version": { "type": "string" },
         "project_name": { "type": "string" },
+        "project_version": { "type": "string" },
         "lockfile": { "type": "string" },
         "lockfile_format": {
           "type": "string",
-          "enum": ["package-lock.json v2", "package-lock.json v3", "requirements.txt"]
+          "enum": ["package-lock.json v2", "package-lock.json v3", "requirements.txt", "Cargo.lock", "go.sum", "Gemfile.lock", "composer.lock", "pom.xml"]
         },
         "lockfile_hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
-        "ecosystem": { "type": "string", "enum": ["npm", "pypi"] },
+        "ecosystem": { "type": "string", "enum": ["npm", "pypi", "cargo", "go", "maven", "rubygems", "composer"] },
         "started_at": { "type": "string" },
         "ended_at": { "type": "string" },
         "duration_ms": { "type": "integer", "minimum": 0 },
@@ -204,6 +205,7 @@
           "destination": { "type": "string" },
           "detail": { "type": "string" },
           "canary_match": { "type": "boolean" },
+          "canary_name": { "type": "string" },
           "encoding": { "type": "string" },
           "action": { "type": "string" }
         }
@@ -216,7 +218,7 @@
       "required": ["ecosystem", "name", "version", "integrity", "reason", "approver", "expiry"],
       "additionalProperties": false,
       "properties": {
-        "ecosystem": { "type": "string", "enum": ["npm", "pypi"] },
+        "ecosystem": { "type": "string", "enum": ["npm", "pypi", "cargo", "go", "maven", "rubygems", "composer"] },
         "name": { "type": "string" },
         "version": { "type": "string" },
         "integrity": { "type": "string" },
@@ -248,12 +250,13 @@
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string" },
-        "ecosystem": { "type": "string", "enum": ["npm", "pypi"] },
+        "ecosystem": { "type": "string", "enum": ["npm", "pypi", "cargo", "go", "maven", "rubygems", "composer"] },
         "name": { "type": "string" },
         "normalized_name": { "type": "string" },
         "version": { "type": "string" },
         "source": { "type": "string" },
         "integrity": { "type": ["string", "null"] },
+        "hashes": { "type": "array", "items": { "type": "string" } },
         "description": { "type": "string" },
         "direct": { "type": "boolean" },
         "parents": { "type": "array", "items": { "type": "string" } },
@@ -290,6 +293,8 @@
             "repo_manifest_name": { "type": "string" },
             "similar_to": { "type": "string" },
             "dl_distance": { "type": "integer" },
+            "combosquat_of": { "type": "string" },
+            "homoglyph_skeleton": { "type": "string" },
             "popular_list_member": { "type": "boolean" }
           }
         }

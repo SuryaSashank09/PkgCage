@@ -42,6 +42,7 @@ SIGNAL_WEIGHTS = {
     "destructive_impact": 65,       # rm -rf /, protestware wipes, CI-gated droppers
     "trojan_source_bidi": 60,       # Invisible Unicode bidi overrides in source
     "decoded_exec": 45,
+    "archive_traversal": 65,
     "dependency_confusion": 45,     # Exempt from BR-3 cap
     "tag_divergence": 40,           # Go proxy / Git tag mismatch
     "homoglyph_name": 35,           # Cyrillic/Greek confusable lookalike characters

@@ -71,20 +71,64 @@ _CRED_FILE_RE = re.compile(
 )
 
 # JavaScript
-_JS_COMMENT_RE = re.compile(r"//[^\n]*|/\*[\s\S]*?\*/")
+def _strip_js_comments(code: str) -> str:
+    """Strip real JS // and /* */ comments while preserving string/template literals and URLs (e.g. http://)."""
+    out: list[str] = []
+    i = 0
+    n = len(code)
+    while i < n:
+        ch = code[i]
+        if ch in ("'", '"', "`"):
+            quote = ch
+            out.append(ch)
+            i += 1
+            while i < n:
+                c = code[i]
+                out.append(c)
+                if c == "\\" and i + 1 < n:
+                    out.append(code[i + 1])
+                    i += 2
+                    continue
+                i += 1
+                if c == quote:
+                    break
+            continue
+        if ch == "/" and i + 1 < n and code[i + 1] == "/":
+            # Comment until end of line
+            while i < n and code[i] != "\n":
+                i += 1
+            continue
+        if ch == "/" and i + 1 < n and code[i + 1] == "*":
+            end = code.find("*/", i + 2)
+            if end == -1:
+                out.append("\n" * code[i:].count("\n"))
+                break
+            out.append("\n" * code[i : end + 2].count("\n"))
+            i = end + 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 _JS_EXEC_RE = re.compile(
-    r"(?:\b(?:eval|new\s+Function|Function|vm\.runIn(?:This|New)?Context)\s*\(|"
-    r"\b(?:globalThis|window|global)\s*\[\s*['\"]eval['\"]\s*\])"
+    r"(?:\b(?:eval|new\s+Function|Function|vm\.runIn(?:This|New)?Context|Reflect\.apply\s*\(\s*eval)\s*\(|"
+    r"\b(?:globalThis|window|global)\s*\[\s*['\"](?:eval|Function)['\"]\s*\]|"
+    r"\b(?:globalThis|window|global)\s*\[\s*['\"][a-zA-Z]{1,4}['\"]\s*\+\s*['\"][a-zA-Z]{1,4}['\"]\s*\]\s*\(|"
+    r"\bconst\s+[A-Za-z_$][\w$]*\s*=\s*eval\b|"
+    r"\bsetTimeout\s*\(\s*['\"][^'\"]+['\"])"
 )
 _JS_SHELL_RE = re.compile(
     r"(?:\b(?:child_process|execSync|execFileSync|spawnSync|spawn|fork)\s*\(|"
     r"require\s*\(\s*['\"](?:node:)?child_process['\"]\s*\)\s*\.\s*(?:exec|execFile|spawn|fork|execSync)\s*\(|"
     r"\b(?:cp|proc|child)\s*\.\s*(?:exec|execFile|spawn|fork)\s*\()"
 )
-_JS_DECODE_HINT_RE = re.compile(r"(?:Buffer\.from\([^;]*['\"]base64['\"]|atob\s*\()")
+_JS_DECODE_HINT_RE = re.compile(r"(?:Buffer\.from\([^;]*['\"](?:base64|hex)['\"]|atob\s*\()")
+_JS_NET_CALL_RE = re.compile(r"\b(?:fetch|https?\.request|https?\.get|net\.connect|dns\.resolve)\s*\(")
 _JS_SENSITIVE_ENV_RE = re.compile(
-    r"process\.env(?:\.(?:AWS_[A-Z_]+|GITHUB_TOKEN|NPM_TOKEN|SECRET[A-Z_]*|API_KEY|TOKEN|PASSWORD|DATABASE_URL)|"
-    r"\[\s*['\"](?:AWS_|GITHUB_TOKEN|NPM_TOKEN|SECRET|API_KEY|TOKEN|DATABASE_URL))"
+    r"process\.env(?:\.(?:AWS_[A-Z_]+|GITHUB_TOKEN|NPM_TOKEN|SECRET[A-Z_]*|API_KEY|TOKEN|PASSWORD|DATABASE_URL|PKGCAGE_[A-Z_]+)|"
+    r"\[\s*['\"](?:AWS_|GITHUB_TOKEN|NPM_TOKEN|SECRET|API_KEY|TOKEN|DATABASE_URL|PKGCAGE_))|"
+    r"process\.env\s*(?:\[|\.)"
 )
 
 # Other 5 ecosystems (Rust, Go, Java, Ruby, PHP)
@@ -398,7 +442,7 @@ def analyze_js_source(
     package_name: str | None = None,
 ) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
-    stripped = _JS_COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), code)
+    stripped = _strip_js_comments(code)
     lines = stripped.splitlines()
     decoded_layers = _decoded_layers if _decoded_layers is not None else decode_literals_recursive(code)
     has_decode = bool(decoded_layers) or bool(_JS_DECODE_HINT_RE.search(stripped))
@@ -436,11 +480,16 @@ def analyze_js_source(
 
     if not _is_official_sdk(ecosystem, package_name):
         cred_m = _CRED_FILE_RE.search(combined) or _JS_SENSITIVE_ENV_RE.search(combined)
-        url_m = _URL_RE.search(combined)
-        if cred_m and url_m and "cred_read_and_outbound" not in existing_keys:
-            add("STA-CRED-NET-INDICATOR", "cred_read_and_outbound", f"Credential/env read ({cred_m.group(0)}) paired with outbound URL", 70, _find_line(lines, cred_m.group(0)), f"{cred_m.group(0)} -> {url_m.group(0)}", "Source references sensitive secret material and an external endpoint.", "Do not install. Rotate potentially exposed credentials.")
-        elif url_m and "network_endpoint" not in existing_keys and "cred_read_and_outbound" not in existing_keys:
-            add("STA-NETWORK-ENDPOINT", "network_endpoint", "Hardcoded network endpoint detected", 0, _find_line(lines, url_m.group(0)), url_m.group(0), f"Hardcoded URL found: {url_m.group(0)[:80]}.", "Verify the destination host is expected.")
+        url_m = _URL_RE.search(combined) or _JS_NET_CALL_RE.search(combined)
+        # Do not flag benign process.env.NODE_ENV checks without sensitive key or network sink
+        env_only_node_env = bool(re.search(r"process\.env\.NODE_ENV\b", combined)) and not _CRED_FILE_RE.search(combined) and not re.search(r"AWS_|TOKEN|SECRET|PASSWORD|API_KEY|PKGCAGE_", combined)
+        if cred_m and url_m and not env_only_node_env and "cred_read_and_outbound" not in existing_keys:
+            add("STA-CRED-NET-INDICATOR", "cred_read_and_outbound", f"Credential/env read ({cred_m.group(0)}) paired with outbound network sink", 70, _find_line(lines, cred_m.group(0)), f"{cred_m.group(0)} -> {url_m.group(0)}", "Source references sensitive secret material and an external endpoint or network call.", "Do not install. Rotate potentially exposed credentials.")
+        else:
+            if cred_m and not env_only_node_env and "cred_read_notice" not in existing_keys and "cred_read_and_outbound" not in existing_keys:
+                add("STA-ENV-READ", "cred_read_notice", "Environment variable / potential credential read", 0, _find_line(lines, cred_m.group(0)), cred_m.group(0), "JavaScript accesses process.env or credential path — queued for canary monitoring.", "Confirm package only reads documented configuration variables.")
+            if url_m and "network_endpoint" not in existing_keys and "cred_read_and_outbound" not in existing_keys:
+                add("STA-NETWORK-ENDPOINT", "network_endpoint", "Hardcoded network endpoint / outbound call detected", 0, _find_line(lines, url_m.group(0)), url_m.group(0), f"Network call or URL found: {url_m.group(0)[:80]}.", "Verify the destination host is expected.")
     return findings
 
 

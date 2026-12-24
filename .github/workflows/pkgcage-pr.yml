@@ -1,0 +1,45 @@
+name: PkgCage PR Security Gate
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pkgcage-scan:
+    name: PkgCage Dependency Security Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR head with base ref history (AUTH-6)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch base branch for AUTH-6 config isolation
+        if: github.base_ref
+        run: git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+
+      - name: Detect lockfile to scan
+        id: detect
+        shell: bash
+        run: |
+          if [ -f "package-lock.json" ]; then
+            echo "lockfile=package-lock.json" >> "$GITHUB_OUTPUT"
+          elif [ -f "requirements.txt" ]; then
+            echo "lockfile=requirements.txt" >> "$GITHUB_OUTPUT"
+          else
+            echo "lockfile=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run PkgCage supply chain gate
+        if: steps.detect.outputs.lockfile != ''
+        uses: ./
+        with:
+          lockfile: ${{ steps.detect.outputs.lockfile }}
+          fail-on: "high"
+          config: "pkgcage.yml"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          output-dir: "pkgcage-report"
+          no-sandbox: "true"

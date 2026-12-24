@@ -83,6 +83,10 @@ def validate_package_name(ecosystem: str, name: str) -> str:
         if len(cleaned) > 256 or not _PYPI_NAME_RE.match(cleaned):
             raise ValidationError(f"Invalid PyPI package name: {cleaned!r}.", field="name")
         return cleaned
+    if ecosystem in ("cargo", "rubygems", "go", "maven", "composer"):
+        if len(cleaned) > 256 or any(c.isspace() or c in ";|&$`><\"'\\" for c in cleaned):
+            raise ValidationError(f"Invalid {ecosystem} package name: {cleaned!r}.", field="name")
+        return cleaned
     raise ValidationError(f"Unsupported ecosystem: {ecosystem!r}.", field="ecosystem")
 
 

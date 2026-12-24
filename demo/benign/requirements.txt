@@ -1,0 +1,4 @@
+# Benign pinned Python dependencies (VR-3)
+requests==2.32.3 --hash=sha256:70761cfe03c773ceb22aa2f671b4757976145175cdfca038c02654d061d6dcc6
+urllib3==2.2.3
+certifi==2024.12.14

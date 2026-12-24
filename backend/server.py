@@ -452,8 +452,9 @@ class PkgCageHandler(BaseHTTPRequestHandler):
 
                 no_sbx = body.get("no_sandbox", False)
                 off_mode = body.get("offline", False)
-                if not isinstance(no_sbx, bool) or not isinstance(off_mode, bool):
-                    raise ValidationError("Flags 'no_sandbox' and 'offline' must be booleans.")
+                live_fetch = body.get("live_fetch", not is_trusted_fixture and not off_mode)
+                if not isinstance(no_sbx, bool) or not isinstance(off_mode, bool) or not isinstance(live_fetch, bool):
+                    raise ValidationError("Flags 'no_sandbox', 'offline', and 'live_fetch' must be booleans.")
 
                 policy = STORE.get_policy()
                 report = run_scan_pipeline(
@@ -465,6 +466,7 @@ class PkgCageHandler(BaseHTTPRequestHandler):
                     no_sandbox=no_sbx,
                     offline=off_mode,
                     allow_fixture_meta=is_trusted_fixture,
+                    live_fetch=live_fetch,
                 )
                 STORE.save_scan(report)
                 actor = self._current_user()
