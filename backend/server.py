@@ -177,6 +177,27 @@ class PkgCageHandler(BaseHTTPRequestHandler):
             return None
         return u
 
+    def _require_role(self, allowed_roles: tuple[str, ...] | set[str]) -> dict[str, Any] | None:
+        u = self._require_user()
+        if not u:
+            return None
+        if u.get("role") not in allowed_roles:
+            self._send_error_json(403, "forbidden", "Insufficient permissions for this operation.")
+            return None
+        return u
+
+    def _guard_csrf_origin(self) -> bool:
+        """Reject cross-site browser mutations via Origin and Sec-Fetch-Site without breaking CLI/API clients."""
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin and origin not in ALLOWED_ORIGINS:
+            self._send_error_json(403, "forbidden", "Untrusted request Origin for state-changing operation.")
+            return False
+        sec_fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if sec_fetch_site == "cross-site":
+            self._send_error_json(403, "forbidden", "Cross-site state-changing requests are forbidden.")
+            return False
+        return True
+
     def _send_headers(self, status: int, content_type: str, length: int, extra: dict[str, str] | None = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -381,6 +402,8 @@ class PkgCageHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         if not self._guard_rate_limit():
             return
+        if not self._guard_csrf_origin():
+            return
         path = unquote(urlparse(self.path).path).rstrip("/")
         try:
             body = self._read_json_body()
@@ -429,6 +452,9 @@ class PkgCageHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/v1/scans":
+                u = self._require_user()
+                if not u:
+                    return
                 fixture_id = body.get("fixture_id")
                 label = None
                 desc = None
@@ -469,9 +495,8 @@ class PkgCageHandler(BaseHTTPRequestHandler):
                     live_fetch=live_fetch,
                 )
                 STORE.save_scan(report)
-                actor = self._current_user()
-                AUTH.record_audit(actor["email"] if actor else "guest_demo", "scan_completed", f"{report['scan']['scan_id']} · {report['scan']['verdict']} (exit {report['scan']['exit_code']})")
-                _log("info", "scan_completed", scan_id=report["scan"]["scan_id"], verdict=report["scan"]["verdict"], exit_code=report["scan"]["exit_code"])
+                AUTH.record_audit(u["email"], "scan_completed", f"{report['scan']['scan_id']} · {report['scan']['verdict']} (exit {report['scan']['exit_code']})")
+                _log("info", "scan_completed", scan_id=report["scan"]["scan_id"], verdict=report["scan"]["verdict"], exit_code=report["scan"]["exit_code"], actor=u["email"])
                 self._send_json(201, report)
                 return
 
@@ -509,10 +534,12 @@ class PkgCageHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/v1/policy/allowlist":
+                u = self._require_role({"maintainer", "security_reviewer"})
+                if not u:
+                    return
                 saved = STORE.add_allowlist_entry(body)
-                actor = self._current_user()
-                AUTH.record_audit(actor["email"] if actor else "guest_demo", "allowlist_added", f"count={len(saved.get('allowlist') or [])}")
-                _log("info", "allowlist_added", count=len(saved.get("allowlist") or []))
+                AUTH.record_audit(u["email"], "allowlist_added", f"count={len(saved.get('allowlist') or [])}")
+                _log("info", "allowlist_added", count=len(saved.get("allowlist") or []), actor=u["email"])
                 self._send_json(201, saved)
                 return
 
@@ -525,6 +552,8 @@ class PkgCageHandler(BaseHTTPRequestHandler):
 
     def do_PUT(self) -> None:  # noqa: N802
         if not self._guard_rate_limit():
+            return
+        if not self._guard_csrf_origin():
             return
         path = unquote(urlparse(self.path).path).rstrip("/")
         try:
@@ -542,10 +571,12 @@ class PkgCageHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/v1/policy":
+                u = self._require_role({"maintainer", "security_reviewer"})
+                if not u:
+                    return
                 saved = STORE.save_policy(body)
-                actor = self._current_user()
-                AUTH.record_audit(actor["email"] if actor else "guest_demo", "policy_updated", f"threshold={saved['threshold']}, allow_incomplete={saved['allow_incomplete']}")
-                _log("info", "policy_updated", threshold=saved["threshold"], allow_incomplete=saved["allow_incomplete"])
+                AUTH.record_audit(u["email"], "policy_updated", f"threshold={saved['threshold']}, allow_incomplete={saved['allow_incomplete']}")
+                _log("info", "policy_updated", threshold=saved["threshold"], allow_incomplete=saved["allow_incomplete"], actor=u["email"])
                 self._send_json(200, saved)
                 return
             self._send_error_json(404, "not_found", f"Endpoint not found: {path}")
@@ -557,6 +588,8 @@ class PkgCageHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self) -> None:  # noqa: N802
         if not self._guard_rate_limit():
+            return
+        if not self._guard_csrf_origin():
             return
         path = unquote(urlparse(self.path).path).rstrip("/")
         try:
@@ -570,16 +603,23 @@ class PkgCageHandler(BaseHTTPRequestHandler):
                 return
 
             if path.startswith("/api/v1/scans/"):
+                u = self._require_role({"maintainer", "security_reviewer"})
+                if not u:
+                    return
                 scan_id = path[len("/api/v1/scans/"):]
                 ok = STORE.delete_scan(scan_id)
                 if not ok:
                     self._send_error_json(404, "not_found", f"Scan '{scan_id}' not found.")
                     return
-                _log("info", "scan_deleted", scan_id=scan_id)
+                AUTH.record_audit(u["email"], "scan_deleted", f"Deleted scan {scan_id}")
+                _log("info", "scan_deleted", scan_id=scan_id, actor=u["email"])
                 self._send_json(200, {"deleted": scan_id})
                 return
 
             if path.startswith("/api/v1/policy/allowlist/"):
+                u = self._require_role({"maintainer", "security_reviewer"})
+                if not u:
+                    return
                 idx_str = path[len("/api/v1/policy/allowlist/"):]
                 try:
                     idx = int(idx_str)
@@ -590,9 +630,8 @@ class PkgCageHandler(BaseHTTPRequestHandler):
                 except IndexError:
                     self._send_error_json(404, "not_found", "Allowlist entry index out of range.")
                     return
-                actor = self._current_user()
-                AUTH.record_audit(actor["email"] if actor else "guest_demo", "allowlist_removed", f"{removed.get('ecosystem')}:{removed.get('name')}@{removed.get('version')}")
-                _log("info", "allowlist_removed", name=f"{removed.get('ecosystem')}:{removed.get('name')}@{removed.get('version')}")
+                AUTH.record_audit(u["email"], "allowlist_removed", f"{removed.get('ecosystem')}:{removed.get('name')}@{removed.get('version')}")
+                _log("info", "allowlist_removed", name=f"{removed.get('ecosystem')}:{removed.get('name')}@{removed.get('version')}", actor=u["email"])
                 self._send_json(200, saved)
                 return
 

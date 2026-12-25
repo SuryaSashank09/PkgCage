@@ -266,6 +266,8 @@
         },
         "analysis_status": { "type": "string", "enum": ["complete", "incomplete", "cached"] },
         "incomplete_reason": { "type": ["string", "null"] },
+        "trace_degraded": { "type": "boolean" },
+        "evidence_loss_reason": { "type": ["string", "null"] },
         "score": { "type": "integer", "minimum": 0, "maximum": 100 },
         "raw_score": { "type": "integer", "minimum": 0 },
         "score_rule_note": { "type": ["string", "null"] },
@@ -363,8 +365,60 @@
               "pid": { "type": "integer" },
               "syscall": { "type": "string" },
               "detail": { "type": "string" },
-              "flag": { "type": "string", "enum": ["normal", "warn", "critical"] }
+              "flag": { "type": "string", "enum": ["normal", "warn", "critical"] },
+              "ancestry_status": { "type": "string", "enum": ["root", "verified_descendant", "unknown"] },
+              "attribution": { "type": "string", "enum": ["package", "wrapper_suppressed", "uncertain"] }
             }
+          }
+        },
+        "diagnostics": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "root_pid": { "type": ["integer", "null"] },
+            "root_verified": { "type": "boolean" },
+            "missing_root": { "type": "boolean" },
+            "ancestry_uncertain": { "type": "boolean" },
+            "unattributed_pids": { "type": "array", "items": { "type": "integer" } },
+            "process_count": { "type": "integer", "minimum": 0 },
+            "thread_count": { "type": "integer", "minimum": 0 },
+            "wrapper_suppressed_count": { "type": "integer", "minimum": 0 },
+            "total_events_observed": { "type": "integer", "minimum": 0 },
+            "retained_events": { "type": "integer", "minimum": 0 },
+            "events_truncated": { "type": "boolean" },
+            "dropped_normal_events": { "type": "integer", "minimum": 0 },
+            "dropped_warn_events": { "type": "integer", "minimum": 0 },
+            "trace_degraded": { "type": "boolean" },
+            "unfinished_orphans": { "type": "integer", "minimum": 0 },
+            "resumed_orphans": { "type": "integer", "minimum": 0 },
+            "malformed_lines": { "type": "integer", "minimum": 0 },
+            "interrupted_syscalls": { "type": "integer", "minimum": 0 },
+            "unresolved_relative_opens": { "type": "integer", "minimum": 0 },
+            "unresolved_paths": { "type": "integer", "minimum": 0 },
+            "evicted_process_records": { "type": "integer", "minimum": 0 },
+            "proc_limit_exceeded": { "type": "boolean" },
+            "pid_gen_table_capped": { "type": "boolean" },
+            "counts_by_class": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cred": { "type": "object", "required": ["total", "retained", "dropped"], "additionalProperties": false, "properties": { "total": { "type": "integer", "minimum": 0 }, "retained": { "type": "integer", "minimum": 0 }, "dropped": { "type": "integer", "minimum": 0 } } },
+                "net": { "type": "object", "required": ["total", "retained", "dropped"], "additionalProperties": false, "properties": { "total": { "type": "integer", "minimum": 0 }, "retained": { "type": "integer", "minimum": 0 }, "dropped": { "type": "integer", "minimum": 0 } } },
+                "shell": { "type": "object", "required": ["total", "retained", "dropped"], "additionalProperties": false, "properties": { "total": { "type": "integer", "minimum": 0 }, "retained": { "type": "integer", "minimum": 0 }, "dropped": { "type": "integer", "minimum": 0 } } },
+                "role": { "type": "object", "required": ["total", "retained", "dropped"], "additionalProperties": false, "properties": { "total": { "type": "integer", "minimum": 0 }, "retained": { "type": "integer", "minimum": 0 }, "dropped": { "type": "integer", "minimum": 0 } } },
+                "normal": { "type": "object", "required": ["total", "retained", "dropped"], "additionalProperties": false, "properties": { "total": { "type": "integer", "minimum": 0 }, "retained": { "type": "integer", "minimum": 0 }, "dropped": { "type": "integer", "minimum": 0 } } }
+              }
+            },
+            "counts_by_attribution": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "package": { "type": "object", "required": ["total", "retained", "dropped"], "additionalProperties": false, "properties": { "total": { "type": "integer", "minimum": 0 }, "retained": { "type": "integer", "minimum": 0 }, "dropped": { "type": "integer", "minimum": 0 } } },
+                "wrapper_suppressed": { "type": "object", "required": ["total", "retained", "dropped"], "additionalProperties": false, "properties": { "total": { "type": "integer", "minimum": 0 }, "retained": { "type": "integer", "minimum": 0 }, "dropped": { "type": "integer", "minimum": 0 } } },
+                "uncertain": { "type": "object", "required": ["total", "retained", "dropped"], "additionalProperties": false, "properties": { "total": { "type": "integer", "minimum": 0 }, "retained": { "type": "integer", "minimum": 0 }, "dropped": { "type": "integer", "minimum": 0 } } }
+              }
+            },
+            "coverage_notes": { "type": "array", "items": { "type": "string" } }
           }
         }
       }

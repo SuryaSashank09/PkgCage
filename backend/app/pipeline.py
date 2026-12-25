@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 import uuid
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,7 +31,7 @@ from .reputation import analyze_reputation
 from .sandbox_sim import cleanup_orphan_containers, probe_docker, run_sandbox_stage
 from .scorer import compute_verdict, score_package
 from .static_analyzer import analyze_source
-from .validation import normalize_pypi_name, strip_control_chars
+from .validation import normalize_pypi_name, strip_control_chars, validate_npm_install_path
 
 
 def _resolve_pypi_parents(packages: list[dict[str, Any]], edges: list[dict[str, Any]], project_name: str) -> None:
@@ -87,7 +88,7 @@ def run_scan_pipeline(
 
     stages: list[dict[str, Any]] = []
     docker_info = probe_docker()
-    if docker_info["available"] and not no_sandbox and not allow_fixture_meta:
+    if docker_info.get("daemon_available", docker_info["available"]) and not no_sandbox and not allow_fixture_meta:
         cleanup_orphan_containers()
 
     # 1. Lockfile parser
@@ -95,6 +96,7 @@ def run_scan_pipeline(
     parsed = parse_lockfile(filename, content, allow_fixture_meta=allow_fixture_meta)
     packages: list[dict[str, Any]] = parsed["packages"]
     edges: list[dict[str, Any]] = parsed["edges"]
+    npm_install_paths: dict[str, list[str]] = parsed.get("install_paths") or {}
     cycles = sum(1 for e in edges if e.get("cycle"))
     empty_note = " (EC-1: 0 dependencies)" if not packages else ""
     stages.append({
@@ -281,6 +283,48 @@ def run_scan_pipeline(
                 pkg["sandboxed"] = False
                 pkg["sandbox_duration_ms"] = None
 
+        def _collect_verified_dep_archives(target_pkg: dict[str, Any]) -> list[Path]:
+            if target_pkg.get("ecosystem") != "npm":
+                return []
+            adj: dict[str, list[str]] = {}
+            for edge in edges:
+                adj.setdefault(edge["from"], []).append(edge["to"])
+            pkgs_by_id = {p["id"]: p for p in packages}
+            visited: set[str] = {target_pkg["id"]}
+            seen_archives: set[Path] = set()
+            seen_layout_paths: set[str] = set()
+            dep_paths: list[Path] = []
+            dep_layout: list[tuple[Path, str]] = []
+            queue: deque[str] = deque([target_pkg["id"]])
+            while queue:
+                cur_id = queue.popleft()
+                for nxt_id in adj.get(cur_id, []):
+                    if nxt_id in visited:
+                        continue
+                    visited.add(nxt_id)
+                    dep_pkg = pkgs_by_id.get(nxt_id)
+                    if not dep_pkg or dep_pkg.get("ecosystem") != "npm":
+                        continue
+                    dep_prep = prep_by_pkg.get(nxt_id) or {}
+                    dep_arc = dep_prep.get("archive_path")
+                    dep_blocked = dep_pkg.get("analysis_status") == "incomplete" or any(
+                        f.get("signal_key") in ("hash_mismatch", "archive_traversal")
+                        for f in findings_by_pkg.get(nxt_id, [])
+                    )
+                    if not dep_blocked and dep_arc and Path(dep_arc).is_file():
+                        arc_obj = Path(dep_arc)
+                        if arc_obj not in seen_archives:
+                            seen_archives.add(arc_obj)
+                            dep_paths.append(arc_obj)
+                        for raw_lp in npm_install_paths.get(nxt_id, []):
+                            valid_lp = validate_npm_install_path(raw_lp)
+                            if valid_lp and valid_lp not in seen_layout_paths:
+                                seen_layout_paths.add(valid_lp)
+                                dep_layout.append((arc_obj, valid_lp))
+                    queue.append(nxt_id)
+            target_pkg["_dep_layout"] = dep_layout
+            return dep_paths
+
         def _run_one_sbx(pkg: dict[str, Any]):
             prep = prep_by_pkg.get(pkg["id"]) or {}
             return pkg, run_sandbox_stage(
@@ -291,6 +335,7 @@ def run_scan_pipeline(
                 archive_path=prep.get("archive_path"),
                 docker_available=docker_info["available"],
                 timeout_s=sandbox_timeout_s,
+                dep_archives=_collect_verified_dep_archives(pkg),
             )
 
         if queued_pkgs:
@@ -306,6 +351,17 @@ def run_scan_pipeline(
                     sink_log.extend(sbx_s)
 
         for pkg in packages:
+            if (
+                not docker_info["available"]
+                and docker_info.get("mode") in ("images_missing", "sandbox_probe_failed")
+                and pkg.get("analysis_status") == "incomplete"
+                and str(pkg.get("incomplete_reason") or "").startswith("EH-4: Package requires sandbox execution, but Docker daemon is unavailable.")
+            ):
+                pkg["incomplete_reason"] = (
+                    f"EH-4: Package requires sandbox execution, but Docker sandbox is not ready "
+                    f"({docker_info.get('detail') or docker_info['mode']}). "
+                    "No package code was run on the host (SEC-1)."
+                )
             if pkg.get("analysis_status") == "incomplete" and pkg.get("incomplete_reason"):
                 skipped_checks.append(f"{pkg['name']}@{pkg['version']}: {pkg['incomplete_reason']}")
 
@@ -359,6 +415,7 @@ def run_scan_pipeline(
                 pkg["suggested_action"] = "No action required."
         pkg.pop("raw_meta", None)
         pkg.pop("os", None)
+        pkg.pop("_dep_layout", None)
 
     scan_incomplete = bool(offline and not packages)
     if scan_incomplete:
@@ -388,10 +445,13 @@ def run_scan_pipeline(
         "detail": "Ready for report.html, report.json & sbom.cdx.json export",
     })
     ended_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    has_gaps = counts["incomplete"] > 0 or bool(skipped_checks)
+    verdict_label = "PASS (with incomplete gaps)" if verdict == "PASS" and has_gaps else verdict
+    default_snapshot_label = f"{parsed['project_name']} · {verdict_label} ({parsed['ecosystem']})"
 
     return {
         "schema_version": SCHEMA_VERSION,
-        "snapshot_label": snapshot_label or f"{parsed['project_name']} · {verdict} ({parsed['ecosystem']})",
+        "snapshot_label": snapshot_label or default_snapshot_label,
         "snapshot_description": snapshot_description or f"Scanned {filename} ({parsed['lockfile_format']}) via PkgCage backend pipeline.",
         "scan": {
             "scan_id": scan_id,

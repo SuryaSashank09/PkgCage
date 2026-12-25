@@ -123,9 +123,12 @@ def compute_verdict(packages: list[dict[str, Any]], policy: dict[str, Any], *, s
 
     failing = [p for p in packages if not p.get("allowlisted") and p.get("score", 0) >= threshold_score]
     incomplete = scan_incomplete or any(p.get("analysis_status") == "incomplete" for p in packages)
+    evidence_degraded = any(p.get("trace_degraded") for p in packages)
 
     if failing:
         return "FAIL", EXIT_FAIL, threshold_score
+    if evidence_degraded:
+        return "INCOMPLETE", EXIT_INCOMPLETE, threshold_score
     if incomplete and not policy.get("allow_incomplete", False):
         return "INCOMPLETE", EXIT_INCOMPLETE, threshold_score
     return "PASS", EXIT_PASS, threshold_score

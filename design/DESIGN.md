@@ -1,6 +1,6 @@
 # PkgCage design system
 
-Status: built on branch `redesign`. It combines direction A, the evidence file, with two references the project owner chose: a particle animation driven by scroll and cursor, and a black page with large left aligned type and one red button. Direction scores are in [design/REVIEWS.md](design/REVIEWS.md).
+Status: built on branch `redesign`. It combines direction A, the evidence file, with two references the project owner chose: a particle animation driven by scroll and cursor, and a black page with large left aligned type and one red button. Direction scores are in [REVIEWS.md](REVIEWS.md).
 
 ## Idea
 

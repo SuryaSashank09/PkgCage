@@ -37,7 +37,7 @@ GOOD TO KNOW
   results are recorded examples, and the site labels them as simulated.
 - Scanning your own lockfile needs internet, to download the packages.
 - Running packages in the real sandbox needs Docker, plus the three images
-  described in SETUP_GUIDE.md, section 3. Without Docker, some packages are
+  described in docs/guides/SETUP_GUIDE.md, section 3. Without Docker, some packages are
   marked "incomplete".
 - If the page says the backend isn't answering, check that nothing else is
   using ports 8000 and 5173, then start it again.

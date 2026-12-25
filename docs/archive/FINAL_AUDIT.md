@@ -1,7 +1,9 @@
 # PkgCage — Repository Audit (`FINAL_AUDIT.md`)
 
+> **Historical Archive Notice:** Written on **2026-12-23** before security hardening (`SEC-F1`–`SEC-F9`), SBOM hardening, Docker image pinning, and multi-version npm staging. Kept in `docs/archive/` for reference; see [../FINAL_TEST_RESULTS.md](../FINAL_TEST_RESULTS.md) and [../ARCHITECTURE.md](../ARCHITECTURE.md) for current state.
+
 **Date:** 2026-12-23  
-**Repository:** `c:\Users\Srinivas\Desktop\iit\PkgCage` (`v0.3.0`)
+**Repository:** `PkgCage` (`v0.3.0`)
 
 ---
 

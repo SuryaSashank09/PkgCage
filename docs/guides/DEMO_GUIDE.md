@@ -1,4 +1,4 @@
-# PkgCage — Demonstration Guide (`DEMO_GUIDE.md`)
+# PkgCage — Demonstration Guide (`docs/guides/DEMO_GUIDE.md`)
 
 All demonstration artifacts are **100% synthetic and harmless**: they never touch real user credentials and never transmit data to external servers.
 
@@ -17,7 +17,7 @@ Runs all 8 required scenarios and writes schema-validated reports to `demo/out/`
 8. **Suspicious install script** (`postinstall-curl@1.0.0`) → `STA-INSTALL-SCRIPT` + `STA-DOWNLOAD-EXEC` (`curl ... | sh`) → `score=100`, Critical
 
 ```powershell
-cd c:\Users\Srinivas\Desktop\iit\PkgCage
+cd PkgCage
 python demo/run_demo.py
 ```
 
@@ -30,11 +30,12 @@ Inspect generated offline HTML reports in any browser:
 
 ## Demo 2: CLI Benign vs. Malicious Execution
 
-### Benign Scan (Expected: `PASS`, exit `0`)
+### Benign Scan (`--no-live-fetch` metadata/reputation mode — Expected: `PASS`, exit `0`)
 ```powershell
 python backend/cli.py scan demo/benign/package-lock.json --config demo/pkgcage.yml --no-live-fetch --output-dir pkgcage-report-benign --verbose
 echo $LASTEXITCODE   # 0
 ```
+*(Note: `demo/benign/package-lock.json` is an intentionally simplified 2-entry fixture omitting Express's 31 real direct dependencies; running it in live-fetch Docker mode rightly stops at `ENOTCACHED` → `INCOMPLETE` unless a complete `npm install --package-lock-only` lockfile is scanned.)*
 
 ### Malicious Scan (Expected: `INCOMPLETE` or `FAIL` depending on `--no-sandbox` / Docker)
 ```powershell

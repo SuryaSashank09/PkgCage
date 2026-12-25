@@ -6,9 +6,9 @@ inputs:
     description: "Path to the lockfile to scan (e.g., package-lock.json or requirements.txt)"
     required: true
   fail-on:
-    description: "Severity threshold to fail on (critical, high, or medium)"
+    description: "Optional severity threshold override (critical, high, or medium); defaults to base policy or high"
     required: false
-    default: "high"
+    default: ""
   config:
     description: "Path to pkgcage.yml on the base branch (AUTH-6)"
     required: false
@@ -42,63 +42,49 @@ runs:
   using: "composite"
   steps:
     - name: Set up Python 3.12
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
       with:
         python-version: "3.12"
 
-    - name: Resolve base-branch config (AUTH-6)
-      id: base-config
-      shell: bash
-      run: |
-        CONFIG_FILE="${{ inputs.config }}"
-        RESOLVED_CONFIG=""
-        if [ -n "${GITHUB_BASE_REF:-}" ] && git rev-parse --verify "origin/${GITHUB_BASE_REF}" >/dev/null 2>&1; then
-          if git cat-file -e "origin/${GITHUB_BASE_REF}:${CONFIG_FILE}" 2>/dev/null; then
-            TMP_CFG="$(mktemp /tmp/pkgcage_base_cfg_XXXXXX.yml)"
-            git show "origin/${GITHUB_BASE_REF}:${CONFIG_FILE}" > "${TMP_CFG}"
-            RESOLVED_CONFIG="${TMP_CFG}"
-          fi
-        elif [ -f "${CONFIG_FILE}" ]; then
-          RESOLVED_CONFIG="${CONFIG_FILE}"
-        fi
-        echo "path=${RESOLVED_CONFIG}" >> "$GITHUB_OUTPUT"
-
-    - name: Run PkgCage scan
+    - name: Run PkgCage scan with base-branch policy isolation (AUTH-6)
       id: run-scan
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_LOCKFILE: ${{ inputs.lockfile }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
+        INPUT_NO_SANDBOX: ${{ inputs.no-sandbox }}
+        INPUT_OFFLINE: ${{ inputs.offline }}
       run: |
         ARGS=(
           "${{ github.action_path }}/backend/cli.py"
           scan
-          "${{ inputs.lockfile }}"
-          --fail-on "${{ inputs.fail-on }}"
-          --output-dir "${{ inputs.output-dir }}"
+          "${INPUT_LOCKFILE}"
+          --output-dir "${INPUT_OUTPUT_DIR}"
           --verbose
         )
-        if [ -n "${{ steps.base-config.outputs.path }}" ]; then
-          ARGS+=(--config "${{ steps.base-config.outputs.path }}")
+        if [ -n "${INPUT_FAIL_ON}" ]; then
+          ARGS+=(--fail-on "${INPUT_FAIL_ON}")
         fi
         if [ -n "${GITHUB_BASE_REF:-}" ]; then
-          ARGS+=(--base-branch "${GITHUB_BASE_REF}")
+          # AUTH-6: Resolve policy strictly from origin/<base_ref> or built-in DEFAULT_POLICY; NEVER read PR ./pkgcage.yml
+          ARGS+=(--base-branch "${GITHUB_BASE_REF}" --trusted-base-config "${INPUT_CONFIG}" --no-local-config)
+        elif [ -f "${INPUT_CONFIG}" ]; then
+          ARGS+=(--config "${INPUT_CONFIG}")
         fi
-        if [ "${{ inputs.no-sandbox }}" = "true" ]; then
+        if [ "${INPUT_NO_SANDBOX}" = "true" ]; then
           ARGS+=(--no-sandbox)
         fi
-        if [ "${{ inputs.offline }}" = "true" ]; then
+        if [ "${INPUT_OFFLINE}" = "true" ]; then
           ARGS+=(--offline)
         fi
-        set +e
         python "${ARGS[@]}"
-        EXIT_CODE=$?
-        set -e
-        rm -f "${{ steps.base-config.outputs.path }}" 2>/dev/null || true
-        exit "${EXIT_CODE}"
 
     - name: Upload PkgCage report artifacts (DR-5)
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: pkgcage-report
         path: ${{ inputs.output-dir }}

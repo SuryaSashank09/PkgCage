@@ -1,4 +1,4 @@
-# PkgCage — Setup & Deployment Guide (`SETUP_GUIDE.md`)
+# PkgCage — Setup & Deployment Guide (`docs/guides/SETUP_GUIDE.md`)
 
 ---
 
@@ -6,7 +6,7 @@
 
 - **Python 3.11+** (tested on Python 3.11.7 and CI Python 3.12)
 - **Node.js 20+** (for the separated frontend static server; tested on Node.js v22.21.0)
-- **Docker** (optional for local UI/static scans; **required on Linux CI/local runners** for live sandbox container execution)
+- **Docker** (optional for Limited Mode static/lockfile UI & CLI scans; **required** for Full Mode live dynamic sandbox execution)
 - **Zero third-party pip/npm runtime packages required**
 
 ---
@@ -60,4 +60,4 @@ Verify isolation on the target Linux runner (`AT-7` check):
 2. Ensure workflow permissions remain `contents: read` and event remains `pull_request` (never `pull_request_target`).
 3. Add a `.github/CODEOWNERS` rule requiring Security Reviewer approval for `pkgcage.yml` and `.github/workflows/` (`AUTH-7`).
 4. In GitHub **Repository Settings → Branches → Branch protection rules**, require the `PkgCage Dependency Security Gate` status check before merging to `main`.
-5. Pin third-party GitHub Actions (`actions/checkout`, `actions/setup-python`, `actions/upload-artifact`) to full commit SHAs in production environments.
+5. GitHub Actions in this repository (`actions/checkout`, `actions/setup-python`, `actions/setup-node`, `actions/upload-artifact`) are pinned to verified 40-character commit SHAs; keep all external action references SHA-pinned in production environments.

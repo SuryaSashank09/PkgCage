@@ -125,6 +125,7 @@ def _parse_npm_lock(filename: str, fmt: str, data: dict[str, Any], *, allow_fixt
 
     pkgs: dict[str, dict[str, Any]] = {}
     path_to_id: dict[str, str] = {}
+    install_paths_by_id: dict[str, list[str]] = {}
     tuple_to_id: dict[tuple[str, str, str], str] = {}
     dep_specs: dict[str, tuple[str, list[str]]] = {}
 
@@ -217,6 +218,8 @@ def _parse_npm_lock(filename: str, fmt: str, data: dict[str, Any], *, allow_fixt
                 raise ValidationError(f"Dependency count exceeds maximum {MAX_DEPENDENCIES} (VR-2).")
 
         path_to_id[key] = pkg_id
+        if key not in install_paths_by_id.setdefault(pkg_id, []):
+            install_paths_by_id[pkg_id].append(key)
         deps = (
             list((info.get("dependencies") or {}).keys())
             + list((info.get("optionalDependencies") or {}).keys())
@@ -265,6 +268,7 @@ def _parse_npm_lock(filename: str, fmt: str, data: dict[str, Any], *, allow_fixt
         "ecosystem": "npm",
         "packages": list(pkgs.values()),
         "edges": edges,
+        "install_paths": install_paths_by_id,
     }
 
 

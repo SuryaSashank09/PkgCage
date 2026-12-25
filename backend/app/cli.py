@@ -28,7 +28,7 @@ from .config import (
     SANDBOX_CONCURRENCY,
     THRESHOLD_SCORES,
 )
-from .config_loader import load_config_file
+from .config_loader import load_config_file, resolve_base_branch_config
 from .html_exporter import export_offline_html
 from .pipeline import run_scan_pipeline
 from .sandbox_sim import cleanup_orphan_containers
@@ -41,12 +41,23 @@ def _safe_print(msg: str, *, stream=None) -> None:
     print(strip_control_chars(msg), file=target)
 
 
+def _display_verdict(report: dict[str, Any]) -> str:
+    """Return a clear verdict label distinguishing clean PASS from policy-allowed incomplete PASS (SEC-F8)."""
+    scan = report["scan"]
+    verdict = strip_control_chars(str(scan["verdict"]), single_line=True)
+    counts = (report.get("summary") or {}).get("counts") or {}
+    has_gaps = int(counts.get("incomplete", 0) or 0) > 0 or bool(scan.get("skipped_checks"))
+    if verdict == "PASS" and has_gaps:
+        return "PASS (with incomplete gaps — allowed by policy)"
+    return verdict
+
+
 def _format_job_summary(report: dict[str, Any]) -> str:
     scan = report["scan"]
     sm = report["summary"]
     counts = sm["counts"]
     lines = [
-        f"## PkgCage Scan Summary — `{strip_control_chars(scan['verdict'], single_line=True)}`",
+        f"## PkgCage Scan Summary — `{_display_verdict(report)}`",
         "",
         f"- **Project:** `{strip_control_chars(scan['project_name'], single_line=True)}` (`{strip_control_chars(scan['lockfile'], single_line=True)}`)",
         f"- **Threshold:** `{scan['threshold']}` (exit `{scan['exit_code']}`) · **Duration:** `{scan['duration_ms']} ms`",
@@ -127,13 +138,23 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         return EXIT_BAD_INPUT
 
     try:
-        policy = load_config_file(args.config)
+        trusted_base_cfg = getattr(args, "trusted_base_config", None)
+        no_local_cfg = bool(getattr(args, "no_local_config", False))
+        base_ref_env = os.environ.get("GITHUB_BASE_REF", "").strip()
+        is_pr_context = no_local_cfg or (args.pr_number is not None) or bool(base_ref_env)
+
+        if trusted_base_cfg:
+            base_ref = (args.base_branch or base_ref_env).strip()
+            policy, _ = resolve_base_branch_config(trusted_base_cfg, base_ref)
+        else:
+            policy = load_config_file(args.config, allow_cwd_default=not is_pr_context)
+
         if args.fail_on:
             thr = args.fail_on.strip().lower()
             if thr not in THRESHOLD_SCORES:
                 raise ValidationError(f"Invalid --fail-on value {args.fail_on!r}; choose critical, high, or medium.", field="fail-on")
             policy["threshold"] = thr
-        if args.base_branch:
+        if args.base_branch and not trusted_base_cfg:
             policy["source_branch"] = strip_control_chars(args.base_branch.strip(), single_line=True) or "main"
         if args.allow_incomplete:
             policy["allow_incomplete"] = True
@@ -172,7 +193,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     scan = report["scan"]
     counts = report["summary"]["counts"]
     _safe_print(
-        f"PkgCage {scan['verdict']} (exit {scan['exit_code']}) | "
+        f"PkgCage {_display_verdict(report)} (exit {scan['exit_code']}) | "
         f"packages={report['summary']['total_packages']} | "
         f"critical={counts['critical']} high={counts['high']} medium={counts['medium']} "
         f"low={counts['low']} incomplete={counts['incomplete']} allowlisted={counts['allowlisted']} | "
@@ -213,6 +234,8 @@ def build_parser() -> argparse.ArgumentParser:
     scan_p = sub.add_parser("scan", help="Scan a lockfile (package-lock.json, requirements.txt, etc.)")
     scan_p.add_argument("lockfile", help="Path to lockfile")
     scan_p.add_argument("--config", default=None, help="Path to pkgcage.yml configuration file")
+    scan_p.add_argument("--trusted-base-config", default=None, help="Relative config path resolved strictly from origin/<base-branch> (AUTH-6)")
+    scan_p.add_argument("--no-local-config", action="store_true", help="Never implicitly read ./pkgcage.yml from CWD (AUTH-6 PR isolation)")
     scan_p.add_argument("--fail-on", choices=["critical", "high", "medium"], default=None, help="Severity threshold")
     scan_p.add_argument("--output-dir", default="pkgcage-report", help="Directory for report.html, report.json, sbom.cdx.json")
     scan_p.add_argument("--no-sandbox", action="store_true", help="Skip Docker sandbox execution (marks queued packages incomplete)")

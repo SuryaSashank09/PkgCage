@@ -13,13 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout PR head with base ref history (AUTH-6)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
       - name: Fetch base branch for AUTH-6 config isolation
         if: github.base_ref
-        run: git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
 
       - name: Detect lockfile to scan
         id: detect
@@ -38,7 +40,6 @@ jobs:
         uses: ./
         with:
           lockfile: ${{ steps.detect.outputs.lockfile }}
-          fail-on: "high"
           config: "pkgcage.yml"
           github-token: ${{ secrets.GITHUB_TOKEN }}
           output-dir: "pkgcage-report"

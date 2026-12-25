@@ -129,6 +129,44 @@ def validate_archive_entry(entry_path: str) -> None:
             raise ValidationError(f"Archive entry uses reserved device name: {entry_path!r}")
 
 
+def validate_npm_install_path(lock_key: str) -> str | None:
+    """Validate an npm v2/v3 lockfile node_modules path strictly against traversal or injection."""
+    if not isinstance(lock_key, str) or not lock_key or lock_key != lock_key.strip():
+        return None
+    normalized = lock_key.replace("\\", "/")
+    if normalized != lock_key or normalized.startswith("/") or normalized.endswith("/"):
+        return None
+    try:
+        validate_archive_entry(normalized)
+    except ValidationError:
+        return None
+
+    segs = normalized.split("/")
+    i = 0
+    count = 0
+    while i < len(segs):
+        if segs[i] != "node_modules":
+            return None
+        i += 1
+        if i >= len(segs):
+            return None
+        seg = segs[i]
+        if seg.startswith("@"):
+            if i + 1 >= len(segs):
+                return None
+            pkg_name = f"{seg}/{segs[i + 1]}"
+            i += 2
+        else:
+            pkg_name = seg
+            i += 1
+        try:
+            validate_package_name("npm", pkg_name)
+        except ValidationError:
+            return None
+        count += 1
+    return normalized if count > 0 else None
+
+
 def validate_allowlist_entry(entry: dict[str, Any], *, today: date | None = None, check_expiry: bool = True) -> dict[str, str]:
     """VR-6 & BR-6: strict type/schema check, full digest check, and max 90-day expiry window."""
     if not isinstance(entry, dict):

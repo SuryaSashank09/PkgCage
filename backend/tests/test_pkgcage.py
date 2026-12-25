@@ -313,10 +313,22 @@ class PkgCageApiSecurityTests(unittest.TestCase):
         for p in reversed(cls._patchers):
             p.stop()
 
-    def _req(self, method: str, path: str, body: dict | None = None, content_type: str = "application/json"):
+    def _req(
+        self,
+        method: str,
+        path: str,
+        body: dict | None = None,
+        content_type: str = "application/json",
+        token: str | None = None,
+        extra_headers: dict[str, str] | None = None,
+    ):
         url = f"http://127.0.0.1:{self.port}{path}"
         data = json.dumps(body).encode("utf-8") if body is not None else None
-        headers = {"Content-Type": content_type} if body is not None else {}
+        headers: dict[str, str] = {"Content-Type": content_type} if body is not None else {}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        if extra_headers:
+            headers.update(extra_headers)
         req = Request(url, data=data, headers=headers, method=method)
         with urlopen(req, timeout=5) as resp:
             return resp.status, resp.headers, resp.read().decode("utf-8")
@@ -340,9 +352,11 @@ class PkgCageApiSecurityTests(unittest.TestCase):
         self.assertEqual(ctx3.exception.code, 400)
         ctx3.exception.close()
 
-        # Loose boolean "false" rejected (L2)
+        # Loose boolean "false" rejected (L2) - authenticated per SEC-F1
+        _, _, login_txt = self._req("POST", "/api/v1/auth/login", {"email": "maya@pkgcage.local", "password": "PkgCage!2026"})
+        tok = json.loads(login_txt)["token"]
         with self.assertRaises(HTTPError) as ctx4:
-            self._req("POST", "/api/v1/scans", {"fixture_id": "demo-npm-pass", "no_sandbox": "false"})
+            self._req("POST", "/api/v1/scans", {"fixture_id": "demo-npm-pass", "no_sandbox": "false"}, token=tok)
         self.assertEqual(ctx4.exception.code, 400)
         ctx4.exception.close()
 
@@ -450,6 +464,182 @@ class PkgCageApiSecurityTests(unittest.TestCase):
         self.assertEqual(parse_lockfile("composer.lock", comp)["ecosystem"], "composer")
         pom = "<project><dependencies><dependency><groupId>io.github.fake</groupId><artifactId>jackson-databind</artifactId><version>2.17.1</version></dependency></dependencies></project>"
         self.assertEqual(parse_lockfile("pom.xml", pom)["ecosystem"], "maven")
+
+    def test_sec_f1_mutation_auth_rbac_csrf_origin_and_audit_logging(self) -> None:
+        import time
+
+        exp_date = (date.today() + timedelta(days=30)).isoformat()
+        allow_entry = {
+            "ecosystem": "npm",
+            "name": "secf1-pkg",
+            "version": "1.0.0",
+            "integrity": VALID_SHA512,
+            "reason": "Verified test package",
+            "approver": "@sec-team/arjun",
+            "expiry": exp_date,
+        }
+        policy_payload = {
+            "threshold": "high",
+            "private_name_patterns": ["@acme/*", "acme-internal-*"],
+            "allow_incomplete": False,
+            "source_branch": "main",
+            "allowlist": list(DEFAULT_POLICY["allowlist"]),
+        }
+
+        # 1. Unauthenticated requests to all 5 mutation endpoints MUST return 401
+        for method, path, body in (
+            ("POST", "/api/v1/scans", {"fixture_id": "demo-npm-pass"}),
+            ("DELETE", "/api/v1/scans/scan_demo_pr42_pass", None),
+            ("PUT", "/api/v1/policy", policy_payload),
+            ("POST", "/api/v1/policy/allowlist", allow_entry),
+            ("DELETE", "/api/v1/policy/allowlist/0", None),
+        ):
+            with self.assertRaises(HTTPError) as ctx:
+                self._req(method, path, body)
+            self.assertEqual(ctx.exception.code, 401, f"{method} {path}")
+            ctx.exception.close()
+
+        # 2. Invalid & expired Bearer tokens MUST return 401
+        with self.assertRaises(HTTPError) as ctx_bad:
+            self._req("POST", "/api/v1/scans", {"fixture_id": "demo-npm-pass"}, token="invalid-token-value-12345")
+        self.assertEqual(ctx_bad.exception.code, 401)
+        ctx_bad.exception.close()
+
+        # 3. Public self-signup ignores client-supplied privileged roles (must assign developer)
+        st, _, reg_sec_attempt = self._req("POST", "/api/v1/auth/register", {
+            "name": "Escalation Tester",
+            "email": "escalate.dev@example.com",
+            "password": "StrongPassword!12",
+            "role": "security_reviewer",
+        })
+        self.assertEqual(st, 201)
+        reg_user = json.loads(reg_sec_attempt)
+        self.assertEqual(reg_user["user"]["role"], "developer")
+        dev_tok = reg_user["token"]
+
+        _, _, reg_maint_attempt = self._req("POST", "/api/v1/auth/register", {
+            "name": "Maint Attempt",
+            "email": "maint.attempt@example.com",
+            "password": "StrongPassword!13",
+            "role": "maintainer",
+        })
+        self.assertEqual(json.loads(reg_maint_attempt)["user"]["role"], "developer")
+
+        # Expired session fails with 401
+        sessions_data = json.loads(api_server.AUTH.sessions_file.read_text(encoding="utf-8"))
+        dev_hash = hashlib.sha256(dev_tok.encode("utf-8")).hexdigest()
+        sessions_data[dev_hash]["exp"] = time.time() - 10
+        api_server.AUTH.sessions_file.write_text(json.dumps(sessions_data), encoding="utf-8")
+        with self.assertRaises(HTTPError) as ctx_exp:
+            self._req("POST", "/api/v1/scans", {"fixture_id": "demo-npm-pass"}, token=dev_tok)
+        self.assertEqual(ctx_exp.exception.code, 401)
+        ctx_exp.exception.close()
+
+        # Re-login as developer
+        _, _, dev_login = self._req("POST", "/api/v1/auth/login", {"email": "escalate.dev@example.com", "password": "StrongPassword!12"})
+        dev_tok = json.loads(dev_login)["token"]
+        _, _, dev_key_txt = self._req("POST", "/api/v1/auth/api-keys", {"label": "Dev CI"}, token=dev_tok)
+        dev_api_key = json.loads(dev_key_txt)["token"]
+
+        # 4. Developer MAY create scans (session token + API key), but MUST get 403 on policy, allowlist & delete
+        st, _, scan_txt = self._req("POST", "/api/v1/scans", {"fixture_id": "demo-npm-pass"}, token=dev_tok)
+        self.assertEqual(st, 201)
+        created_scan_id = json.loads(scan_txt)["scan"]["scan_id"]
+
+        st, _, scan_txt2 = self._req("POST", "/api/v1/scans", {"fixture_id": "demo-npm-pass"}, token=dev_api_key)
+        self.assertEqual(st, 201)
+        created_scan_id2 = json.loads(scan_txt2)["scan"]["scan_id"]
+
+        for tok_in in (dev_tok, dev_api_key):
+            for method, path, body in (
+                ("DELETE", f"/api/v1/scans/{created_scan_id}", None),
+                ("PUT", "/api/v1/policy", policy_payload),
+                ("POST", "/api/v1/policy/allowlist", allow_entry),
+                ("DELETE", "/api/v1/policy/allowlist/0", None),
+            ):
+                with self.assertRaises(HTTPError) as ctx_403:
+                    self._req(method, path, body, token=tok_in)
+                self.assertEqual(ctx_403.exception.code, 403, f"Developer should get 403 for {method} {path}")
+                ctx_403.exception.close()
+
+        # 5. Maintainer & security_reviewer (session + API key) succeed on policy, allowlist, & scan deletion
+        _, _, maint_login = self._req("POST", "/api/v1/auth/login", {"email": "maya@pkgcage.local", "password": "PkgCage!2026"})
+        maint_tok = json.loads(maint_login)["token"]
+        _, _, sec_login = self._req("POST", "/api/v1/auth/login", {"email": "security@pkgcage.local", "password": "Review!2026"})
+        sec_tok = json.loads(sec_login)["token"]
+        _, _, sec_key_txt = self._req("POST", "/api/v1/auth/api-keys", {"label": "SecOps Key"}, token=sec_tok)
+        sec_key_meta = json.loads(sec_key_txt)
+        sec_api_key = sec_key_meta["token"]
+
+        # Maintainer updates policy and adds allowlist entry
+        st, _, pol_res = self._req("PUT", "/api/v1/policy", {**policy_payload, "threshold": "critical"}, token=maint_tok)
+        self.assertEqual(st, 200)
+        self.assertEqual(json.loads(pol_res)["threshold"], "critical")
+        st, _, al_res = self._req("POST", "/api/v1/policy/allowlist", allow_entry, token=maint_tok)
+        self.assertEqual(st, 201)
+        added_idx = len(json.loads(al_res)["allowlist"]) - 1
+
+        # Security reviewer removes allowlist entry via API key and restores policy
+        st, _, rm_res = self._req("DELETE", f"/api/v1/policy/allowlist/{added_idx}", token=sec_api_key)
+        self.assertEqual(st, 200)
+        st, _, _ = self._req("PUT", "/api/v1/policy", policy_payload, token=sec_tok)
+        self.assertEqual(st, 200)
+
+        # Maintainer deletes created_scan_id; Security reviewer deletes created_scan_id2
+        st, _, del1 = self._req("DELETE", f"/api/v1/scans/{created_scan_id}", token=maint_tok)
+        self.assertEqual(st, 200)
+        self.assertEqual(json.loads(del1)["deleted"], created_scan_id)
+        st, _, del2 = self._req("DELETE", f"/api/v1/scans/{created_scan_id2}", token=sec_api_key)
+        self.assertEqual(st, 200)
+        self.assertEqual(json.loads(del2)["deleted"], created_scan_id2)
+
+        # Revoked API key immediately fails with 401
+        st, _, _ = self._req("DELETE", f"/api/v1/auth/api-keys/{sec_key_meta['api_key']['id']}", token=sec_tok)
+        self.assertEqual(st, 200)
+        with self.assertRaises(HTTPError) as ctx_rev:
+            self._req("PUT", "/api/v1/policy", policy_payload, token=sec_api_key)
+        self.assertEqual(ctx_rev.exception.code, 401)
+        ctx_rev.exception.close()
+
+        # 6. CSRF: Untrusted Origin and Sec-Fetch-Site: cross-site rejected (403);
+        # Trusted Origin (:5173) + same-site + unrelated Cookie + Bearer succeeds
+        for method, path, body in (
+            ("POST", "/api/v1/scans", {"fixture_id": "demo-npm-pass"}),
+            ("PUT", "/api/v1/policy", policy_payload),
+            ("DELETE", "/api/v1/scans/scan_demo_pr42_pass", None),
+        ):
+            with self.assertRaises(HTTPError) as ctx_orig:
+                self._req(method, path, body, token=maint_tok, extra_headers={"Origin": "https://evil.example"})
+            self.assertEqual(ctx_orig.exception.code, 403)
+            ctx_orig.exception.close()
+
+            with self.assertRaises(HTTPError) as ctx_sfs:
+                self._req(method, path, body, token=maint_tok, extra_headers={"Sec-Fetch-Site": "cross-site"})
+            self.assertEqual(ctx_sfs.exception.code, 403)
+            ctx_sfs.exception.close()
+
+        st, _, _ = self._req(
+            "PUT",
+            "/api/v1/policy",
+            policy_payload,
+            token=maint_tok,
+            extra_headers={
+                "Origin": "http://127.0.0.1:5173",
+                "Sec-Fetch-Site": "same-site",
+                "Cookie": "unrelated_pref=dark",
+            },
+        )
+        self.assertEqual(st, 200)
+
+        # 7. Audit logging records scan deletions with actor email and NO leaked secrets
+        audit_text = api_server.AUTH.audit_file.read_text(encoding="utf-8")
+        events = api_server.AUTH.list_audit(100)
+        del_events = [e for e in events if e["action"] == "scan_deleted"]
+        self.assertTrue(any(e["actor"] == "maya@pkgcage.local" and created_scan_id in e["detail"] for e in del_events))
+        self.assertTrue(any(e["actor"] == "security@pkgcage.local" and created_scan_id2 in e["detail"] for e in del_events))
+        raw_audit = json.dumps(events) + audit_text
+        for secret_val in (maint_tok, sec_tok, dev_tok, sec_api_key, dev_api_key, "PkgCage!2026", "Review!2026", "StrongPassword!12"):
+            self.assertNotIn(secret_val, raw_audit)
 
 
 if __name__ == "__main__":

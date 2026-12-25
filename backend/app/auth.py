@@ -194,8 +194,8 @@ class AuthStore:
         clean_email = validate_email(email)
         clean_pw = validate_password_strength(password)
         clean_org = strip_control_chars((org or "Personal Workspace").strip(), single_line=True)[:80] or "Personal Workspace"
-        # Self-signup defaults to developer unless explicitly one of the allowed workspace roles
-        clean_role = role if role in ("developer", "security_reviewer") else "developer"
+        # Public self-signup always assigns 'developer'; never trust client-supplied privileged roles.
+        clean_role = "developer"
 
         with self._lock:
             users = self._read_json(self.auth_file, [])

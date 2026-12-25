@@ -4,10 +4,18 @@ backend/data/
 .tmp_*
 .auth_tmp_*
 
+# Internal working audit notes (keep local only)
+PKGCAGE_COMPLETE_TECHNICAL_AUDIT.md
+
 # Python bytecode & virtual environments
 __pycache__/
 *.py[cod]
 *$py.class
+*.egg-info/
+build/
+dist/
+.coverage
+htmlcov/
 .venv/
 venv/
 env/
@@ -20,15 +28,17 @@ node_modules/
 npm-debug.log*
 yarn-error.log*
 
-# Local environment files & secrets
+# Local environment files, caches & secrets
 .env
 .env.*
 !.env.example
+.cache/
 
-# Generated local scan reports (keep root sample artifacts if desired)
-pkgcage-report/
+# Generated local scan reports & trace logs (keep intentional demo fixtures & root sample artifacts)
+pkgcage-report*/
 demo/out/
 *.log
+*.jsonl
 
 # OS & Editor noise
 .DS_Store

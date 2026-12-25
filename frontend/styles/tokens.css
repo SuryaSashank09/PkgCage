@@ -1,4 +1,4 @@
-/* PkgCage tokens. The rules behind them are in DESIGN.md. */
+/* PkgCage tokens. The rules behind them are in design/DESIGN.md. */
 @font-face { font-family: "Archivo"; src: url("../fonts/archivo-latin-wdth-normal.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: block; }
 @font-face { font-family: "Red Hat Mono"; src: url("../fonts/red-hat-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 300 700; font-display: block; }
 
